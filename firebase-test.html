@@ -1,0 +1,59 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prueba Firebase - Clicker Diapers</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    main {
+      background: white;
+      padding: 30px;
+      border-radius: 16px;
+      max-width: 420px;
+      text-align: center;
+      box-shadow: 0 4px 20px #0001;
+    }
+    #status { font-weight: bold; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Clicker Diapers</h1>
+    <h2>Prueba de Firebase</h2>
+    <p id="status">Conectando con Firebase...</p>
+    <p id="details"></p>
+  </main>
+
+  <script type="module">
+    import { app, auth, onAuthStateChanged }
+      from "./firebase.js";
+
+    const status = document.getElementById("status");
+    const details = document.getElementById("details");
+
+    try {
+      onAuthStateChanged(auth, user => {
+        status.textContent = "Firebase conectado correctamente";
+        status.style.color = "green";
+
+        details.textContent = user
+          ? "Sesión detectada correctamente."
+          : "SDK de Authentication iniciado. No hay ninguna sesión activa.";
+      });
+    } catch (error) {
+      status.textContent = "Error al conectar Firebase";
+      status.style.color = "red";
+      details.textContent = error.message;
+    }
+  </script>
+</body>
+</html>
