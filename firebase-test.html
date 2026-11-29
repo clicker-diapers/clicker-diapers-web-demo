@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Prueba Firebase - Clicker Diapers</title>
   <style>
     body {
@@ -18,42 +18,83 @@
       background: white;
       padding: 30px;
       border-radius: 16px;
-      max-width: 420px;
-      text-align: center;
+      width: min(360px, 85%);
       box-shadow: 0 4px 20px #0001;
     }
-    #status { font-weight: bold; }
+    input, button {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 12px;
+      margin-top: 12px;
+      border-radius: 8px;
+    }
+    input { border: 1px solid #ccc; }
+    button {
+      border: 0;
+      background: #2463eb;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    #status { font-size: 14px; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
   <main>
     <h1>Clicker Diapers</h1>
-    <h2>Prueba de Firebase</h2>
+    <h2>Prueba de registro</h2>
+
+    <form id="registerForm">
+      <input id="email" type="email"
+        placeholder="Correo de prueba" required>
+      <input id="password" type="password"
+        placeholder="Contraseña (mínimo 6 caracteres)"
+        minlength="6" required>
+      <button type="submit">Crear cuenta de prueba</button>
+    </form>
+
     <p id="status">Conectando con Firebase...</p>
-    <p id="details"></p>
   </main>
 
   <script type="module">
-    import { app, auth, onAuthStateChanged }
-      from "./firebase.js";
+    import {
+      auth,
+      createUserWithEmailAndPassword,
+      onAuthStateChanged
+    } from "./firebase.js";
 
     const status = document.getElementById("status");
-    const details = document.getElementById("details");
 
-    try {
-      onAuthStateChanged(auth, user => {
-        status.textContent = "Firebase conectado correctamente";
+    onAuthStateChanged(auth, user => {
+      if (user) {
+        status.textContent =
+          "Cuenta creada correctamente: " + user.email;
         status.style.color = "green";
+      }
+    });
 
-        details.textContent = user
-          ? "Sesión detectada correctamente."
-          : "SDK de Authentication iniciado. No hay ninguna sesión activa.";
+    document.getElementById("registerForm")
+      .addEventListener("submit", async event => {
+        event.preventDefault();
+
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+
+        status.textContent = "Creando cuenta...";
+
+        try {
+          const result = await createUserWithEmailAndPassword(
+            auth, email, password
+          );
+
+          status.textContent =
+            "¡Cuenta creada! UID: " + result.user.uid;
+          status.style.color = "green";
+        } catch (error) {
+          status.textContent = "Error: " + error.message;
+          status.style.color = "red";
+        }
       });
-    } catch (error) {
-      status.textContent = "Error al conectar Firebase";
-      status.style.color = "red";
-      details.textContent = error.message;
-    }
   </script>
 </body>
 </html>
