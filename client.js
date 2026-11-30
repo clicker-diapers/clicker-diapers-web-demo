@@ -1,4 +1,3 @@
-
 import {
   auth,
   db,
@@ -14,6 +13,7 @@ import {
   getDoc,
   collection,
   getDocs,
+  updateDoc,
   serverTimestamp
 } from './firebase.js';
 
@@ -25,6 +25,9 @@ let brandClicks = 0;
 let brandTimer;
 let pollTimer;
 let searchTimer;
+
+const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ2';
+let companyProfiles = [];
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => Array.from(document.querySelectorAll(selector));
@@ -448,6 +451,7 @@ function enter(user) {
 
   $('#editOwnProfile').hidden = user.role !== 'caregiver';
   $('#editProfileNav').hidden = user.role !== 'caregiver';
+  if ($('#companyNav')) $('#companyNav').hidden = user.id !== ADMIN_UID;
 
   $('#homeLayout').hidden = false;
   $('#searchPage').hidden = true;
@@ -529,6 +533,169 @@ function renderPeople() {
 }
 
 // --------------------------------------------------
+// PANEL DE EMPRESA (SOLO ADMINISTRADOR AUTORIZADO)
+// --------------------------------------------------
+
+function installCompanyPanel() {
+  if ($('#companyPage')) return;
+
+  const page = document.createElement('section');
+  page.id = 'companyPage';
+  page.hidden = true;
+  page.className = 'company-wrap';
+  page.innerHTML = `
+    <div class="company-head">
+      <div>
+        <span class="eyebrow">CLICKER DIAPERS</span>
+        <h1>Panel de empresa</h1>
+        <p>Gestión de perfiles, verificaciones e insignias.</p>
+      </div>
+      <button type="button" class="secondary" id="refreshCompany">Actualizar</button>
+    </div>
+    <div class="admin-login" style="margin:16px 0">
+      <strong>Administración</strong>
+      <p id="companySummary">Cargando perfiles…</p>
+      <input id="companySearch" type="search" placeholder="Buscar por nombre o UID" aria-label="Buscar perfiles">
+      <div id="companyNotice" class="notice" role="status"></div>
+    </div>
+    <div id="companyTableWrap" style="overflow-x:auto">
+      <table class="admin-table" style="width:100%;border-collapse:collapse">
+        <thead><tr><th>Perfil</th><th>Verificación</th><th>Rol de empresa</th><th>Acción</th></tr></thead>
+        <tbody id="companyTableBody"><tr><td colspan="4">Cargando…</td></tr></tbody>
+      </table>
+    </div>
+  `;
+
+  const app = $('#appScreen');
+  (app || document.body).appendChild(page);
+
+  const nav = $('.nav');
+  if (nav && !$('#companyNav')) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'companyNav';
+    button.textContent = 'Empresa';
+    button.hidden = true;
+    button.addEventListener('click', showCompanyPage);
+    nav.appendChild(button);
+  }
+
+  $('#refreshCompany').addEventListener('click', loadCompanyProfiles);
+  $('#companySearch').addEventListener('input', renderCompanyProfiles);
+}
+
+function showCompanyPage() {
+  if (!currentUser || currentUser.id !== ADMIN_UID) return;
+  showArea('company');
+  $$('[data-page]').forEach(item => item.classList.remove('active'));
+  loadCompanyProfiles();
+  $('#companyPage').scrollIntoView({ block: 'start' });
+}
+
+async function loadCompanyProfiles() {
+  if (!currentUser || currentUser.id !== ADMIN_UID) return;
+  const body = $('#companyTableBody');
+  const notice = $('#companyNotice');
+  body.innerHTML = '<tr><td colspan="4">Cargando perfiles…</td></tr>';
+  alertBox(notice, '');
+
+  try {
+    const snapshot = await getDocs(collection(db, 'publicProfiles'));
+    companyProfiles = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+    renderCompanyProfiles();
+  } catch (error) {
+    body.innerHTML = `<tr><td colspan="4">${escapeHtml(firebaseErrorMessage(error))}</td></tr>`;
+    alertBox(notice, 'No se pudieron cargar los perfiles.');
+    console.error('Error cargando el panel de empresa:', error);
+  }
+}
+
+function renderCompanyProfiles() {
+  const body = $('#companyTableBody');
+  if (!body) return;
+  const query = ($('#companySearch')?.value || '').trim().toLowerCase();
+  const filtered = companyProfiles.filter(profile =>
+    String(profile.displayName || '').toLowerCase().includes(query) ||
+    String(profile.uid || profile.id).toLowerCase().includes(query)
+  );
+
+  $('#companySummary').textContent = `${companyProfiles.length} perfiles registrados · ${filtered.length} visibles`;
+
+  if (!filtered.length) {
+    body.innerHTML = '<tr><td colspan="4">No hay perfiles que coincidan con la búsqueda.</td></tr>';
+    return;
+  }
+
+  body.innerHTML = filtered.map(profile => `
+    <tr data-profile-id="${escapeHtml(profile.id)}">
+      <td>
+        <strong>${escapeHtml(profile.displayName || 'Usuario')}</strong>
+        <div style="font-size:11px;opacity:.7">${escapeHtml(profile.role === 'family' ? 'Familia' : 'Niñero/a')} · ${escapeHtml(profile.id)}</div>
+      </td>
+      <td>
+        <select class="company-verification" aria-label="Verificación de ${escapeHtml(profile.displayName || 'usuario')}">
+          <option value="unverified" ${profile.verificationStatus === 'unverified' ? 'selected' : ''}>Sin verificar</option>
+          <option value="partial" ${profile.verificationStatus === 'partial' ? 'selected' : ''}>Parcial</option>
+          <option value="verified" ${profile.verificationStatus === 'verified' ? 'selected' : ''}>Verificado</option>
+        </select>
+      </td>
+      <td>
+        <select class="company-role" aria-label="Rol de empresa de ${escapeHtml(profile.displayName || 'usuario')}">
+          <option value="">Ninguno</option>
+          <option value="admin" ${profile.companyRole === 'admin' ? 'selected' : ''}>Administrador</option>
+          <option value="moderator" ${profile.companyRole === 'moderator' ? 'selected' : ''}>Moderador</option>
+          <option value="support" ${profile.companyRole === 'support' ? 'selected' : ''}>Soporte</option>
+        </select>
+      </td>
+      <td><button type="button" class="primary company-save">Guardar</button></td>
+    </tr>
+  `).join('');
+
+  $$('.company-save').forEach(button => {
+    button.addEventListener('click', saveCompanyProfile);
+  });
+}
+
+async function saveCompanyProfile(event) {
+  if (!currentUser || currentUser.id !== ADMIN_UID) {
+    alertBox($('#companyNotice'), 'No tienes permiso para realizar esta acción.');
+    return;
+  }
+
+  const button = event.currentTarget;
+  const row = button.closest('tr');
+  const userId = row?.dataset.profileId;
+  if (!userId) return;
+
+  const verificationStatus = row.querySelector('.company-verification').value;
+  const companyRole = row.querySelector('.company-role').value || null;
+  button.disabled = true;
+  button.textContent = 'Guardando…';
+
+  try {
+    await updateDoc(doc(db, 'publicProfiles', userId), {
+      verificationStatus,
+      companyRole
+    });
+
+    const profile = companyProfiles.find(item => item.id === userId);
+    if (profile) {
+      profile.verificationStatus = verificationStatus;
+      profile.companyRole = companyRole;
+    }
+    alertBox($('#companyNotice'), 'Cambios guardados correctamente.', true);
+  } catch (error) {
+    console.error('Error guardando perfil:', error);
+    alertBox($('#companyNotice'), `No se pudieron guardar los cambios: ${firebaseErrorMessage(error)}`);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Guardar';
+  }
+}
+
+installCompanyPanel();
+
+// --------------------------------------------------
 // NAVEGACIÓN
 // --------------------------------------------------
 
@@ -537,6 +704,7 @@ function showArea(area) {
   $('#searchPage').hidden = area !== 'search';
   $('#caregiverProfilePage').hidden = area !== 'profile';
   $('#editProfilePage').hidden = area !== 'editor';
+  if ($('#companyPage')) $('#companyPage').hidden = area !== 'company';
 }
 
 function showSearchPage() {
@@ -806,6 +974,8 @@ async function logout() {
 
   $('#loginPane').hidden = false;
   $('#registerPane').hidden = true;
+  if ($('#companyNav')) $('#companyNav').hidden = true;
+  if ($('#companyPage')) $('#companyPage').hidden = true;
 }
 
 // --------------------------------------------------
