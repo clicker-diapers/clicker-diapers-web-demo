@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clicker Diapers | Prueba de insignias</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 35px 20px;
+      background: #f4f6fb;
+      color: #20283a;
+      font-family: Arial, sans-serif;
+    }
+
+    main {
+      max-width: 650px;
+      margin: auto;
+    }
+
+    h1 { margin-bottom: 8px; }
+
+    .subtitle {
+      color: #697386;
+      margin-bottom: 30px;
+    }
+
+    .profile {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      padding: 20px;
+      margin-bottom: 14px;
+      background: white;
+      border: 1px solid #e5e9f1;
+      border-radius: 14px;
+    }
+
+    .avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #e9edfa;
+      font-size: 23px;
+    }
+
+    .name {
+      font-weight: bold;
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .role {
+      color: #7b8495;
+      font-size: 13px;
+      margin-top: 5px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      color: white;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .gold { background: #d6a52a; }
+    .blue { background: #2689e8; }
+
+    .company {
+      margin-top: 35px;
+      padding: 20px;
+      border-radius: 14px;
+      background: #20283a;
+      color: white;
+    }
+
+    .shield {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 27px;
+      margin-left: 5px;
+      color: white;
+      font-size: 14px;
+      background: #397bd1;
+      clip-path: polygon(50% 0, 100% 18%, 90% 75%, 50% 100%, 10% 75%, 0 18%);
+    }
+
+    .admin { background: #d6a52a; }
+    .support { background: #8b72c9; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Insignias de Clicker Diapers</h1>
+    <p class="subtitle">Prueba visual de roles y verificaciones.</p>
+
+    <div class="profile">
+      <div class="avatar">👨</div>
+      <div>
+        <div class="name">Carlos</div>
+        <div class="role">Familia · Sin verificar</div>
+      </div>
+    </div>
+
+    <div class="profile">
+      <div class="avatar">👩</div>
+      <div>
+        <div class="name">
+          Laura <span class="badge blue">✓</span>
+        </div>
+        <div class="role">Cuidadora · Verificación parcial</div>
+      </div>
+    </div>
+
+    <div class="profile">
+      <div class="avatar">👩‍🦰</div>
+      <div>
+        <div class="name">
+          Marta <span class="badge gold">✓</span>
+        </div>
+        <div class="role">Cuidadora · Verificación completa</div>
+      </div>
+    </div>
+
+    <section class="company">
+      <h2>Insignias de empresa</h2>
+
+      <div class="profile">
+        <div class="avatar">🛡️</div>
+        <div>
+          <div class="name">
+            Alex <span class="shield admin">★</span>
+          </div>
+          <div class="role">Administrador</div>
+        </div>
+      </div>
+
+      <div class="profile">
+        <div class="avatar">🛡️</div>
+        <div>
+          <div class="name">
+            Sofía <span class="shield">✓</span>
+          </div>
+          <div class="role">Moderadora</div>
+        </div>
+      </div>
+
+      <div class="profile">
+        <div class="avatar">🛡️</div>
+        <div>
+          <div class="name">
+            Daniel <span class="shield support">?</span>
+          </div>
+          <div class="role">Soporte</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
