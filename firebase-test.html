@@ -111,14 +111,15 @@
           const user = result.user;
 
         
-await setDoc(doc(db, "users", user.uid), {
+
+await setDoc(doc(db, "publicProfiles", user.uid), {
   uid: user.uid,
-  email: user.email,
+  displayName: "Usuario de prueba",
   role: role,
   verificationStatus: "unverified",
-  companyRole: null,
-  createdAt: serverTimestamp()
+  companyRole: null
 });
+
 
 
           status.textContent =
