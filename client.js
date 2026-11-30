@@ -67,6 +67,140 @@ function firebaseErrorMessage(error) {
 }
 
 // --------------------------------------------------
+// INSIGNIAS DE CLICKER DIAPERS
+// --------------------------------------------------
+
+function installBadgeStyles() {
+  if (document.getElementById('cd-badge-styles')) return;
+
+  const style = document.createElement('style');
+  style.id = 'cd-badge-styles';
+
+  style.textContent = `
+    .cd-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .cd-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .cd-badge-partial {
+      color: #fff;
+      background: #2585e8;
+    }
+
+    .cd-badge-verified {
+      color: #fff;
+      background: #d6a52c;
+    }
+
+    .cd-company-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 21px;
+      height: 21px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .cd-company-admin {
+      color: #fff;
+      background: #c99a24;
+    }
+
+    .cd-company-moderator {
+      color: #fff;
+      background: #287bd8;
+    }
+
+    .cd-company-support {
+      color: #fff;
+      background: #8954bd;
+    }
+  `;
+
+  document.head.appendChild(style);
+}
+
+function getBadgesHTML(profile) {
+  const verification = profile.verificationStatus;
+  const companyRole = profile.companyRole;
+
+  let html = '<span class="cd-badges">';
+
+  if (verification === 'partial') {
+    html += `
+      <span
+        class="cd-badge cd-badge-partial"
+        title="Verificación parcial"
+        aria-label="Verificación parcial"
+      >✓</span>
+    `;
+  }
+
+  if (verification === 'verified') {
+    html += `
+      <span
+        class="cd-badge cd-badge-verified"
+        title="Verificación completa"
+        aria-label="Verificación completa"
+      >✓</span>
+    `;
+  }
+
+  const companyBadges = {
+    admin: {
+      className: 'cd-company-admin',
+      symbol: '★',
+      title: 'Administrador'
+    },
+    moderator: {
+      className: 'cd-company-moderator',
+      symbol: '✓',
+      title: 'Moderador'
+    },
+    support: {
+      className: 'cd-company-support',
+      symbol: '?',
+      title: 'Soporte'
+    }
+  };
+
+  const companyBadge = companyBadges[companyRole];
+
+  if (companyBadge) {
+    html += `
+      <span
+        class="cd-company-badge ${companyBadge.className}"
+        title="${companyBadge.title}"
+        aria-label="${companyBadge.title}"
+      >${companyBadge.symbol}</span>
+    `;
+  }
+
+  html += '</span>';
+
+  return html;
+}
+
+installBadgeStyles();
+
+// --------------------------------------------------
 // SELECCIÓN DEL TIPO DE CUENTA
 // --------------------------------------------------
 
@@ -354,7 +488,10 @@ function renderPeople() {
         ${escapeHtml((user.displayName || 'U').slice(0, 1).toUpperCase())}
       </div>
       <div>
-        <h4>${escapeHtml(user.displayName || 'Usuario')}</h4>
+        <h4>
+          ${escapeHtml(user.displayName || 'Usuario')}
+          ${getBadgesHTML(user)}
+        </h4>
         <p>${user.role === 'family' ? 'Familia' : 'Niñero/a'}</p>
         <div class="tags">Miembro de Clicker Diapers</div>
       </div>
@@ -436,7 +573,10 @@ async function searchCaregivers() {
           ${escapeHtml((person.displayName || 'U').slice(0, 1).toUpperCase())}
         </div>
         <div class="care-card-body">
-          <h3>${escapeHtml(person.displayName || 'Cuidador/a')}</h3>
+          <h3>
+            ${escapeHtml(person.displayName || 'Cuidador/a')}
+            ${getBadgesHTML(person)}
+          </h3>
           <div class="care-meta">Localidad pendiente</div>
           <p class="care-bio">Perfil de Clicker Diapers.</p>
           <div class="care-tags">
@@ -486,7 +626,10 @@ async function openCaregiver(id) {
         </div>
         <div class="detail-title">
           <span class="eyebrow">Perfil de cuidador/a</span>
-          <h1>${escapeHtml(person.displayName || 'Cuidador/a')}</h1>
+          <h1>
+            ${escapeHtml(person.displayName || 'Cuidador/a')}
+            ${getBadgesHTML(person)}
+          </h1>
           <p>Localidad pendiente</p>
           <div class="detail-rate">Precio no indicado</div>
           <p class="rating-empty">Sin opiniones todavía</p>
