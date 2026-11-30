@@ -110,12 +110,16 @@
 
           const user = result.user;
 
-          await setDoc(doc(db, "users", user.uid), {
-            uid: user.uid,
-            email: user.email,
-            role: role,
-            createdAt: serverTimestamp()
-          });
+        
+await setDoc(doc(db, "users", user.uid), {
+  uid: user.uid,
+  email: user.email,
+  role: role,
+  verificationStatus: "unverified",
+  companyRole: null,
+  createdAt: serverTimestamp()
+});
+
 
           status.textContent =
             "¡ÉXITO! Cuenta y perfil creados correctamente.";
