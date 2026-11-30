@@ -154,6 +154,7 @@ $('#registerForm').addEventListener('submit', async event => {
 
     console.log('Intentando guardar users...');
     console.log('UID del documento:', user.uid);
+    console.log('ANTES DE GUARDAR:', auth.currentUser?.uid);
 
     await setDoc(doc(db, 'users', user.uid), {
       uid: user.uid,
@@ -164,6 +165,7 @@ $('#registerForm').addEventListener('submit', async event => {
       createdAt: serverTimestamp()
     });
 
+    console.log('DESPUÉS DE GUARDAR:', auth.currentUser?.uid);
     console.log('Documento users guardado correctamente.');
 
     registerStage = 'Guardar documento publicProfiles en Firestore';
@@ -680,8 +682,6 @@ onAuthStateChanged(auth, async user => {
   try {
     const snapshot = await getDoc(doc(db, 'users', user.uid));
 
-    // No cerrar automáticamente la sesión si el perfil
-    // todavía no existe. Puede estar creándose el registro.
     if (!snapshot.exists()) {
       console.warn(
         'El usuario está autenticado, pero todavía no tiene perfil en Firestore.'
