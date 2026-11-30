@@ -5,7 +5,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Clicker Diapers - Prueba Firebase</title>
+
   <style>
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       font-family: Arial, sans-serif;
       background: #f5f5f5;
@@ -13,22 +18,34 @@
       place-items: center;
       min-height: 100vh;
       margin: 0;
+      padding: 20px;
     }
 
     main {
       background: white;
       padding: 30px;
       border-radius: 16px;
-      width: min(360px, 85%);
+      width: min(400px, 100%);
       box-shadow: 0 4px 20px #0001;
     }
 
+    h1 {
+      color: #263d32;
+      margin-bottom: 5px;
+    }
+
+    h2 {
+      font-size: 17px;
+      color: #66736b;
+      margin-bottom: 20px;
+    }
+
     input, select, button {
-      box-sizing: border-box;
       width: 100%;
-      padding: 12px;
+      padding: 13px;
       margin-top: 12px;
       border-radius: 8px;
+      font-size: 15px;
     }
 
     input, select {
@@ -43,37 +60,66 @@
       cursor: pointer;
     }
 
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
     #status {
       font-size: 14px;
+      line-height: 1.6;
       overflow-wrap: anywhere;
+      margin-top: 20px;
+    }
+
+    .success {
+      color: #16803c;
+    }
+
+    .error {
+      color: #d32f2f;
     }
   </style>
 </head>
+
 <body>
   <main>
     <h1>Clicker Diapers</h1>
     <h2>Prueba de registro y Firestore</h2>
 
     <form id="registerForm">
-      <input id="email" type="email"
-        placeholder="Correo de prueba" required>
 
-      <input id="password" type="password"
+      <input
+        id="email"
+        type="email"
+        placeholder="Correo de prueba"
+        required
+      >
+
+      <input
+        id="password"
+        type="password"
         placeholder="Contraseña (mínimo 6 caracteres)"
-        minlength="6" required>
+        minlength="6"
+        required
+      >
 
       <select id="role" required>
         <option value="family">Familia</option>
         <option value="caregiver">Cuidador/a</option>
       </select>
 
-      <button type="submit">Crear cuenta y perfil</button>
+      <button id="submitButton" type="submit">
+        Crear cuenta y perfil
+      </button>
+
     </form>
 
     <p id="status">Conectando con Firebase...</p>
   </main>
 
   <script type="module">
+
     import {
       auth,
       db,
@@ -85,6 +131,8 @@
     } from "./firebase.js";
 
     const status = document.getElementById("status");
+    const form = document.getElementById("registerForm");
+    const submitButton = document.getElementById("submitButton");
 
     onAuthStateChanged(auth, user => {
       if (user) {
@@ -93,44 +141,74 @@
       }
     });
 
-    document.getElementById("registerForm")
-      .addEventListener("submit", async event => {
-        event.preventDefault();
+    form.addEventListener("submit", async event => {
 
-        const email = document.getElementById("email").value.trim();
-        const password = document.getElementById("password").value;
-        const role = document.getElementById("role").value;
+      event.preventDefault();
 
-        status.textContent = "Creando cuenta y perfil...";
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const role = document.getElementById("role").value;
 
-        try {
-          const result = await createUserWithEmailAndPassword(
-            auth, email, password
-          );
+      status.textContent = "Creando cuenta y perfiles...";
+      status.className = "";
+      submitButton.disabled = true;
 
-          const user = result.user;
+      try {
 
-        
+        // 1. Crear cuenta en Firebase Authentication
 
-await setDoc(doc(db, "publicProfiles", user.uid), {
-  uid: user.uid,
-  displayName: "Usuario de prueba",
-  role: role,
-  verificationStatus: "unverified",
-  companyRole: null
-});
+        const result = await createUserWithEmailAndPassword(
+          auth,
+          email,
+          password
+        );
 
+        const user = result.user;
 
+        // 2. Crear perfil privado
 
-          status.textContent =
-           status.textContent = "¡ÉXITO! UID: " + user.uid; "¡ÉXITO! Cuenta y perfil creados correctamente.";
-          status.style.color = "green";
+        await setDoc(doc(db, "users", user.uid), {
+          uid: user.uid,
+          email: user.email,
+          role: role,
+          verificationStatus: "unverified",
+          companyRole: null,
+          createdAt: serverTimestamp()
+        });
 
-        } catch (error) {
-          status.textContent = "Error: " + error.message;
-          status.style.color = "red";
-        }
-      });
+        // 3. Crear perfil público
+
+        await setDoc(doc(db, "publicProfiles", user.uid), {
+          uid: user.uid,
+          displayName: "Usuario de prueba",
+          role: role,
+          verificationStatus: "unverified",
+          companyRole: null
+        });
+
+        // 4. Confirmar éxito
+
+        status.textContent =
+          "¡ÉXITO! Cuenta y dos perfiles creados correctamente. UID: "
+          + user.uid;
+
+        status.className = "success";
+
+      } catch (error) {
+
+        status.textContent =
+          "Error: " + error.code + " - " + error.message;
+
+        status.className = "error";
+
+      } finally {
+
+        submitButton.disabled = false;
+
+      }
+
+    });
+
   </script>
 </body>
 </html>
