@@ -138,28 +138,24 @@ function installBadgeStyles() {
 }
 
 function getBadgesHTML(profile) {
-  const verification = profile.verificationStatus;
-  const companyRole = profile.companyRole;
+  const verification = profile?.verificationStatus;
+  const companyRole = profile?.companyRole;
 
   let html = '<span class="cd-badges">';
 
   if (verification === 'partial') {
     html += `
-      <span
-        class="cd-badge cd-badge-partial"
+      <span class="cd-badge cd-badge-partial"
         title="Verificación parcial"
-        aria-label="Verificación parcial"
-      >✓</span>
+        aria-label="Verificación parcial">✓</span>
     `;
   }
 
   if (verification === 'verified') {
     html += `
-      <span
-        class="cd-badge cd-badge-verified"
+      <span class="cd-badge cd-badge-verified"
         title="Verificación completa"
-        aria-label="Verificación completa"
-      >✓</span>
+        aria-label="Verificación completa">✓</span>
     `;
   }
 
@@ -185,11 +181,11 @@ function getBadgesHTML(profile) {
 
   if (companyBadge) {
     html += `
-      <span
-        class="cd-company-badge ${companyBadge.className}"
+      <span class="cd-company-badge ${companyBadge.className}"
         title="${companyBadge.title}"
-        aria-label="${companyBadge.title}"
-      >${companyBadge.symbol}</span>
+        aria-label="${companyBadge.title}">
+        ${companyBadge.symbol}
+      </span>
     `;
   }
 
@@ -397,6 +393,35 @@ $('#loginForm').addEventListener('submit', async event => {
 });
 
 // --------------------------------------------------
+// CARGAR INSIGNIAS DEL PROPIO USUARIO
+// --------------------------------------------------
+
+async function loadOwnBadges(userId) {
+  try {
+    const snapshot = await getDoc(
+      doc(db, 'publicProfiles', userId)
+    );
+
+    if (!snapshot.exists()) {
+      console.warn('No existe el perfil público de este usuario.');
+      return;
+    }
+
+    if (!currentUser || currentUser.id !== userId) return;
+
+    const profile = snapshot.data();
+
+    $('#profileName').innerHTML = `
+      ${escapeHtml(currentUser.name || 'Tu perfil')}
+      ${getBadgesHTML(profile)}
+    `;
+
+  } catch (error) {
+    console.error('Error al cargar las insignias:', error);
+  }
+}
+
+// --------------------------------------------------
 // ENTRAR EN LA APLICACIÓN
 // --------------------------------------------------
 
@@ -409,6 +434,7 @@ function enter(user) {
   const initial = name.slice(0, 1).toUpperCase();
 
   $('#profileName').textContent = name;
+
   $('#profileMeta').textContent =
     (user.role === 'family' ? 'Familia' : 'Niñero/a') +
     ' · ' + (user.location || 'Localidad pendiente');
@@ -435,6 +461,9 @@ function enter(user) {
     '<div style="padding:22px;color:var(--muted);font-size:12px">La mensajería estará disponible próximamente.</div>';
 
   $('#chatView').hidden = true;
+
+  // Cargar las insignias del propio usuario.
+  loadOwnBadges(user.id);
 }
 
 // --------------------------------------------------
