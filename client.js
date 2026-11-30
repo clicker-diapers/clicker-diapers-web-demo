@@ -133,6 +133,18 @@ $('#registerForm').addEventListener('submit', async event => {
 
     const user = credential.user;
 
+    // DIAGNÓSTICO DE FIREBASE
+    console.log('========== DIAGNÓSTICO FIREBASE ==========');
+    console.log('Usuario UID:', user.uid);
+    console.log('Usuario autenticado:', auth.currentUser?.uid);
+    console.log('Proyecto Firebase:', db.app.options.projectId);
+    console.log(
+      'Coinciden los UID:',
+      user.uid === auth.currentUser?.uid
+    );
+    console.log('Estado de autenticación:', auth.currentUser ? 'Autenticado' : 'No autenticado');
+    console.log('==========================================');
+
     registerStage = 'Actualizar nombre de usuario';
 
     await updateProfile(user, {
@@ -140,6 +152,9 @@ $('#registerForm').addEventListener('submit', async event => {
     });
 
     registerStage = 'Guardar documento users en Firestore';
+
+    console.log('Intentando guardar users...');
+    console.log('UID del documento:', user.uid);
 
     await setDoc(doc(db, 'users', user.uid), {
       uid: user.uid,
@@ -150,6 +165,8 @@ $('#registerForm').addEventListener('submit', async event => {
       createdAt: serverTimestamp()
     });
 
+    console.log('Documento users guardado correctamente.');
+
     registerStage = 'Guardar documento publicProfiles en Firestore';
 
     await setDoc(doc(db, 'publicProfiles', user.uid), {
@@ -159,6 +176,8 @@ $('#registerForm').addEventListener('submit', async event => {
       verificationStatus: 'unverified',
       companyRole: null
     });
+
+    console.log('Documento publicProfiles guardado correctamente.');
 
     registerStage = 'Enviar correo de verificación';
 
@@ -185,6 +204,10 @@ $('#registerForm').addEventListener('submit', async event => {
   } catch (error) {
     console.error('ERROR COMPLETO DEL REGISTRO:', error);
     console.error('FASE DEL REGISTRO:', registerStage);
+    console.error('CÓDIGO:', error.code);
+    console.error('MENSAJE:', error.message);
+    console.error('PROYECTO FIREBASE:', db.app.options.projectId);
+    console.error('USUARIO AUTENTICADO:', auth.currentUser?.uid || 'Ninguno');
 
     alertBox(
       $('#registerNotice'),
@@ -270,7 +293,6 @@ function enter(user) {
   $('#caregiverProfilePage').hidden = true;
   $('#editProfilePage').hidden = true;
 
-  // Estas funciones se conectarán a Firestore en las siguientes fases.
   $('#peopleList').innerHTML =
     '<div style="padding:22px;color:var(--muted);font-size:12px">El directorio de usuarios estará disponible próximamente.</div>';
 
