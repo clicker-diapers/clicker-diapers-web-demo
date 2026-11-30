@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Prueba Firebase - Clicker Diapers</title>
+  <title>Clicker Diapers - Prueba Firebase</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -14,6 +14,7 @@
       min-height: 100vh;
       margin: 0;
     }
+
     main {
       background: white;
       padding: 30px;
@@ -21,14 +22,19 @@
       width: min(360px, 85%);
       box-shadow: 0 4px 20px #0001;
     }
-    input, button {
+
+    input, select, button {
       box-sizing: border-box;
       width: 100%;
       padding: 12px;
       margin-top: 12px;
       border-radius: 8px;
     }
-    input { border: 1px solid #ccc; }
+
+    input, select {
+      border: 1px solid #ccc;
+    }
+
     button {
       border: 0;
       background: #2463eb;
@@ -36,21 +42,32 @@
       font-weight: bold;
       cursor: pointer;
     }
-    #status { font-size: 14px; overflow-wrap: anywhere; }
+
+    #status {
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
   </style>
 </head>
 <body>
   <main>
     <h1>Clicker Diapers</h1>
-    <h2>Prueba de registro</h2>
+    <h2>Prueba de registro y Firestore</h2>
 
     <form id="registerForm">
       <input id="email" type="email"
         placeholder="Correo de prueba" required>
+
       <input id="password" type="password"
         placeholder="Contraseña (mínimo 6 caracteres)"
         minlength="6" required>
-      <button type="submit">Crear cuenta de prueba</button>
+
+      <select id="role" required>
+        <option value="family">Familia</option>
+        <option value="caregiver">Cuidador/a</option>
+      </select>
+
+      <button type="submit">Crear cuenta y perfil</button>
     </form>
 
     <p id="status">Conectando con Firebase...</p>
@@ -59,8 +76,12 @@
   <script type="module">
     import {
       auth,
+      db,
       createUserWithEmailAndPassword,
-      onAuthStateChanged
+      onAuthStateChanged,
+      doc,
+      setDoc,
+      serverTimestamp
     } from "./firebase.js";
 
     const status = document.getElementById("status");
@@ -68,8 +89,7 @@
     onAuthStateChanged(auth, user => {
       if (user) {
         status.textContent =
-          "Cuenta creada correctamente: " + user.email;
-        status.style.color = "green";
+          "Sesión iniciada: " + user.email;
       }
     });
 
@@ -79,17 +99,28 @@
 
         const email = document.getElementById("email").value.trim();
         const password = document.getElementById("password").value;
+        const role = document.getElementById("role").value;
 
-        status.textContent = "Creando cuenta...";
+        status.textContent = "Creando cuenta y perfil...";
 
         try {
           const result = await createUserWithEmailAndPassword(
             auth, email, password
           );
 
+          const user = result.user;
+
+          await setDoc(doc(db, "users", user.uid), {
+            uid: user.uid,
+            email: user.email,
+            role: role,
+            createdAt: serverTimestamp()
+          });
+
           status.textContent =
-            "¡Cuenta creada! UID: " + result.user.uid;
+            "¡ÉXITO! Cuenta y perfil creados correctamente.";
           status.style.color = "green";
+
         } catch (error) {
           status.textContent = "Error: " + error.message;
           status.style.color = "red";
