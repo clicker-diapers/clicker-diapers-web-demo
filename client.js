@@ -120,7 +120,11 @@ $('#registerForm').addEventListener('submit', async event => {
     return;
   }
 
+  let registerStage = 'Preparando registro';
+
   try {
+    registerStage = 'Crear cuenta en Authentication';
+
     const credential = await createUserWithEmailAndPassword(
       auth,
       email,
@@ -129,9 +133,13 @@ $('#registerForm').addEventListener('submit', async event => {
 
     const user = credential.user;
 
+    registerStage = 'Actualizar nombre de usuario';
+
     await updateProfile(user, {
       displayName: name
     });
+
+    registerStage = 'Guardar documento users en Firestore';
 
     await setDoc(doc(db, 'users', user.uid), {
       uid: user.uid,
@@ -142,6 +150,8 @@ $('#registerForm').addEventListener('submit', async event => {
       createdAt: serverTimestamp()
     });
 
+    registerStage = 'Guardar documento publicProfiles en Firestore';
+
     await setDoc(doc(db, 'publicProfiles', user.uid), {
       uid: user.uid,
       displayName: name,
@@ -149,6 +159,8 @@ $('#registerForm').addEventListener('submit', async event => {
       verificationStatus: 'unverified',
       companyRole: null
     });
+
+    registerStage = 'Enviar correo de verificación';
 
     try {
       await sendEmailVerification(user);
@@ -171,7 +183,13 @@ $('#registerForm').addEventListener('submit', async event => {
     );
 
   } catch (error) {
-    alertBox($('#registerNotice'), firebaseErrorMessage(error));
+    console.error('ERROR COMPLETO DEL REGISTRO:', error);
+    console.error('FASE DEL REGISTRO:', registerStage);
+
+    alertBox(
+      $('#registerNotice'),
+      `Fallo en: ${registerStage}\nCódigo: ${error.code || 'Desconocido'}\nMensaje: ${error.message || error}`
+    );
   }
 });
 
