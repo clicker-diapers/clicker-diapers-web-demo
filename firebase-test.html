@@ -123,7 +123,7 @@ await setDoc(doc(db, "publicProfiles", user.uid), {
 
 
           status.textContent =
-            "¡ÉXITO! Cuenta y perfil creados correctamente.";
+           status.textContent = "¡ÉXITO! UID: " + user.uid; "¡ÉXITO! Cuenta y perfil creados correctamente.";
           status.style.color = "green";
 
         } catch (error) {
