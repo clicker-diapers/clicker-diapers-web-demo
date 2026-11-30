@@ -133,7 +133,6 @@ $('#registerForm').addEventListener('submit', async event => {
 
     const user = credential.user;
 
-    // DIAGNÓSTICO DE FIREBASE
     console.log('========== DIAGNÓSTICO FIREBASE ==========');
     console.log('Usuario UID:', user.uid);
     console.log('Usuario autenticado:', auth.currentUser?.uid);
@@ -681,8 +680,12 @@ onAuthStateChanged(auth, async user => {
   try {
     const snapshot = await getDoc(doc(db, 'users', user.uid));
 
+    // No cerrar automáticamente la sesión si el perfil
+    // todavía no existe. Puede estar creándose el registro.
     if (!snapshot.exists()) {
-      await signOut(auth);
+      console.warn(
+        'El usuario está autenticado, pero todavía no tiene perfil en Firestore.'
+      );
       return;
     }
 
