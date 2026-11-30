@@ -6,7 +6,10 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
-  onAuthStateChanged
+  onAuthStateChanged,
+  updateProfile,
+  sendEmailVerification,
+  sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 
 import {
@@ -14,9 +17,28 @@ import {
   doc,
   setDoc,
   getDoc,
-  serverTimestamp
+  updateDoc,
+  collection,
+  addDoc,
+  getDocs,
+  query,
+  where,
+  orderBy,
+  limit,
+  onSnapshot,
+  serverTimestamp,
+  runTransaction
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
+import {
+  getStorage,
+  ref,
+  uploadBytes,
+  getDownloadURL,
+  deleteObject
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-storage.js";
+
+// CONFIGURACIÓN DE CLICKER DIAPERS
 const firebaseConfig = {
   apiKey: "AIzaSyBDkfciJaOitzHEM2bugbQsZ5_pdvw-YCQ",
   authDomain: "clicker-diapers-web-demo.firebaseapp.com",
@@ -26,25 +48,48 @@ const firebaseConfig = {
   appId: "1:205250785818:web:0d86e2722d8505303857a3"
 };
 
+// INICIALIZACIÓN
 const app = initializeApp(firebaseConfig);
 
 const auth = getAuth(app);
 const db = getFirestore(app);
+const storage = getStorage(app);
 
+// EXPORTAR SERVICIOS Y FUNCIONES
 export {
   app,
   auth,
   db,
+  storage,
 
-  // Autenticación
+  // AUTENTICACIÓN
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
+  updateProfile,
+  sendEmailVerification,
+  sendPasswordResetEmail,
 
-  // Firestore
+  // FIRESTORE
   doc,
   setDoc,
   getDoc,
-  serverTimestamp
+  updateDoc,
+  collection,
+  addDoc,
+  getDocs,
+  query,
+  where,
+  orderBy,
+  limit,
+  onSnapshot,
+  serverTimestamp,
+  runTransaction,
+
+  // STORAGE
+  ref,
+  uploadBytes,
+  getDownloadURL,
+  deleteObject
 };
