@@ -1,5 +1,6 @@
 
 import {
+  db,
   doc,
   collection,
   getDoc,
@@ -16,13 +17,17 @@ import {
 
 const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ';
 
-let dbInstance = null;
+let dbInstance = db;
 let activeUser = null;
 let profiles = [];
 let bans = [];
 let moderationInitialized = false;
 
 const $ = selector => document.querySelector(selector);
+
+// ==================================================
+// UTILIDADES
+// ==================================================
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -58,7 +63,9 @@ function formatDate(value) {
     ? value.toDate()
     : new Date(value);
 
-  if (Number.isNaN(date.getTime())) return 'No disponible';
+  if (Number.isNaN(date.getTime())) {
+    return 'No disponible';
+  }
 
   return date.toLocaleString('es-ES');
 }
@@ -68,13 +75,29 @@ function isBanActive(ban) {
 
   if (ban.type === 'permanent') return true;
 
-  if (!ban.expiresAt) return false;
+  if (ban.type !== 'temporary' || !ban.expiresAt) {
+    return false;
+  }
 
   const expiration = ban.expiresAt.toDate
     ? ban.expiresAt.toDate()
     : new Date(ban.expiresAt);
 
   return expiration.getTime() > Date.now();
+}
+
+function getBanStatus(ban) {
+  if (!ban) return 'Activo';
+
+  if (isBanActive(ban)) {
+    return ban.type === 'permanent'
+      ? 'Baneo permanente'
+      : 'Baneo temporal';
+  }
+
+  if (ban.active === true) return 'Baneo expirado';
+
+  return 'Baneo retirado';
 }
 
 // ==================================================
@@ -153,7 +176,10 @@ function installModerationPanel() {
 
   panel.appendChild(container);
 
-  $('#moderationSearch').addEventListener('input', renderModerationUsers);
+  $('#moderationSearch').addEventListener(
+    'input',
+    renderModerationUsers
+  );
 }
 
 // ==================================================
@@ -187,21 +213,27 @@ export async function loadModerationData() {
     }));
 
     renderModerationUsers();
-    renderModerationHistory(historySnapshot.docs.map(item => ({
-      id: item.id,
-      ...item.data()
-    })));
+
+    renderModerationHistory(
+      historySnapshot.docs.map(item => ({
+        id: item.id,
+        ...item.data()
+      }))
+    );
 
     showNotice('Información actualizada correctamente.', true);
 
   } catch (error) {
     console.error('Error cargando moderación:', error);
-    showNotice('No se pudieron cargar los datos: ' + error.message);
+
+    showNotice(
+      'No se pudieron cargar los datos: ' + error.message
+    );
   }
 }
 
 // ==================================================
-// TABLA DE USUARIOS Y BANES
+// TABLA DE USUARIOS Y BANEOS
 // ==================================================
 
 function renderModerationUsers() {
@@ -213,8 +245,12 @@ function renderModerationUsers() {
     .toLowerCase();
 
   const filtered = profiles.filter(profile =>
-    String(profile.displayName || '').toLowerCase().includes(search) ||
-    String(profile.uid || profile.id).toLowerCase().includes(search)
+    String(profile.displayName || '')
+      .toLowerCase()
+      .includes(search) ||
+    String(profile.uid || profile.id)
+      .toLowerCase()
+      .includes(search)
   );
 
   if (!filtered.length) {
@@ -226,15 +262,26 @@ function renderModerationUsers() {
   body.innerHTML = filtered.map(profile => {
     const ban = bans.find(item => item.id === profile.id);
     const active = isBanActive(ban);
+    const status = getBanStatus(ban);
 
-    let status = 'Activo';
+    let actionButton = '';
 
-    if (active && ban.type === 'permanent') {
-      status = 'Baneo permanente';
-    } else if (active) {
-      status = 'Baneo temporal';
-    } else if (ban?.active) {
-      status = 'Baneo expirado';
+    if (active) {
+      actionButton = `
+        <button
+          type="button"
+          class="secondary moderation-unban"
+          data-user-id="${escapeHtml(profile.id)}"
+        >Desbanear</button>
+      `;
+    } else {
+      actionButton = `
+        <button
+          type="button"
+          class="primary moderation-ban"
+          data-user-id="${escapeHtml(profile.id)}"
+        >Banear</button>
+      `;
     }
 
     return `
@@ -258,21 +305,7 @@ function renderModerationUsers() {
               : '—'}
         </td>
 
-        <td>
-          ${
-            active
-              ? `<button
-                  type="button"
-                  class="secondary moderation-unban"
-                  data-user-id="${escapeHtml(profile.id)}"
-                >Desbanear</button>`
-              : `<button
-                  type="button"
-                  class="primary moderation-ban"
-                  data-user-id="${escapeHtml(profile.id)}"
-                >Banear</button>`
-          }
-        </td>
+        <td>${actionButton}</td>
       </tr>
     `;
   }).join('');
@@ -291,7 +324,7 @@ function renderModerationUsers() {
 }
 
 // ==================================================
-// DIÁLOGO DE BANEOS
+// DIÁLOGO DE BANEO
 // ==================================================
 
 function openBanDialog(userId) {
@@ -299,6 +332,11 @@ function openBanDialog(userId) {
 
   const profile = profiles.find(item => item.id === userId);
   if (!profile) return;
+
+  if (userId === ADMIN_UID) {
+    showNotice('No puedes banear la cuenta principal de administración.');
+    return;
+  }
 
   const reason = prompt(
     `Motivo del baneo de ${profile.displayName || userId}:`
@@ -309,7 +347,9 @@ function openBanDialog(userId) {
   const cleanReason = reason.trim();
 
   if (!cleanReason || cleanReason.length > 1000) {
-    showNotice('El motivo es obligatorio y no puede superar 1000 caracteres.');
+    showNotice(
+      'El motivo es obligatorio y no puede superar 1000 caracteres.'
+    );
     return;
   }
 
@@ -331,23 +371,28 @@ function openBanDialog(userId) {
 
   if (type === 'temporal') {
     const daysText = prompt('¿Cuántos días durará el baneo?');
+
     if (daysText === null) return;
 
     const days = Number(daysText);
 
     if (!Number.isInteger(days) || days < 1 || days > 3650) {
-      showNotice('Indica un número entero de días entre 1 y 3650.');
+      showNotice(
+        'Indica un número entero de días entre 1 y 3650.'
+      );
       return;
     }
 
-    expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    expiresAt = new Date(
+      Date.now() + days * 24 * 60 * 60 * 1000
+    );
   }
 
   banUser(userId, cleanReason, type, expiresAt);
 }
 
 // ==================================================
-// APLICAR BANEO
+// APLICAR O REACTIVAR BANEO
 // ==================================================
 
 async function banUser(userId, reason, type, expiresAt) {
@@ -363,19 +408,14 @@ async function banUser(userId, reason, type, expiresAt) {
 
   const existing = bans.find(item => item.id === userId);
 
-  if (existing?.active && isBanActive(existing)) {
+  if (existing && isBanActive(existing)) {
     showNotice('Este usuario ya tiene un baneo activo.');
     return;
   }
 
-  if (existing) {
-    showNotice(
-      'Este usuario ya tiene un registro de baneo. Las reglas actuales deben permitir reactivar ese registro antes de volver a banearlo.'
-    );
-    return;
-  }
-
   try {
+    showNotice('Registrando baneo…');
+
     const banData = {
       uid: userId,
       reason,
@@ -386,7 +426,12 @@ async function banUser(userId, reason, type, expiresAt) {
       bannedBy: activeUser.id
     };
 
-    await setDoc(doc(dbInstance, 'bans', userId), banData);
+    // setDoc sin merge sustituye el registro anterior.
+    // Permite reutilizar registros retirados o expirados.
+    await setDoc(
+      doc(dbInstance, 'bans', userId),
+      banData
+    );
 
     await addDoc(collection(dbInstance, 'moderationLogs'), {
       targetUid: userId,
@@ -401,11 +446,15 @@ async function banUser(userId, reason, type, expiresAt) {
     });
 
     showNotice('Baneo registrado correctamente.', true);
+
     await loadModerationData();
 
   } catch (error) {
     console.error('Error aplicando baneo:', error);
-    showNotice('No se pudo aplicar el baneo: ' + error.message);
+
+    showNotice(
+      'No se pudo aplicar el baneo: ' + error.message
+    );
   }
 }
 
@@ -431,11 +480,16 @@ async function unbanUser(userId) {
       return;
     }
 
-    await updateDoc(doc(dbInstance, 'bans', userId), {
-      active: false,
-      unbannedAt: serverTimestamp(),
-      unbannedBy: activeUser.id
-    });
+    showNotice('Retirando baneo…');
+
+    await updateDoc(
+      doc(dbInstance, 'bans', userId),
+      {
+        active: false,
+        unbannedAt: serverTimestamp(),
+        unbannedBy: activeUser.id
+      }
+    );
 
     await addDoc(collection(dbInstance, 'moderationLogs'), {
       targetUid: userId,
@@ -446,16 +500,20 @@ async function unbanUser(userId) {
     });
 
     showNotice('Baneo retirado correctamente.', true);
+
     await loadModerationData();
 
   } catch (error) {
     console.error('Error retirando baneo:', error);
-    showNotice('No se pudo retirar el baneo: ' + error.message);
+
+    showNotice(
+      'No se pudo retirar el baneo: ' + error.message
+    );
   }
 }
 
 // ==================================================
-// HISTORIAL
+// HISTORIAL DE MODERACIÓN
 // ==================================================
 
 function renderModerationHistory(history) {
@@ -465,6 +523,7 @@ function renderModerationHistory(history) {
   history.sort((a, b) => {
     const dateA = a.createdAt?.toMillis?.() || 0;
     const dateB = b.createdAt?.toMillis?.() || 0;
+
     return dateB - dateA;
   });
 
@@ -475,18 +534,24 @@ function renderModerationHistory(history) {
   }
 
   body.innerHTML = history.map(item => {
-    const profile = profiles.find(person => person.id === item.targetUid);
+    const profile = profiles.find(
+      person => person.id === item.targetUid
+    );
 
     return `
       <tr>
         <td>${escapeHtml(formatDate(item.createdAt))}</td>
+
         <td>
           ${escapeHtml(profile?.displayName || item.targetUid || 'Usuario')}
         </td>
+
         <td>
           ${item.action === 'ban' ? 'Baneo' : 'Desbaneo'}
         </td>
+
         <td>${escapeHtml(item.actorUid || 'Desconocido')}</td>
+
         <td>${escapeHtml(item.reason || '—')}</td>
       </tr>
     `;
@@ -498,8 +563,19 @@ function renderModerationHistory(history) {
 // ==================================================
 
 export async function checkUserBan(userId) {
+  if (!userId) {
+    return {
+      banned: null,
+      error: true
+    };
+  }
+
   try {
-    const snapshot = await getDoc(doc(dbInstance, 'bans', userId));
+    // Utiliza la instancia principal de Firebase.
+    // No depende de que el panel de moderación esté inicializado.
+    const snapshot = await getDoc(
+      doc(db, 'bans', userId)
+    );
 
     if (!snapshot.exists()) {
       return {
@@ -523,10 +599,11 @@ export async function checkUserBan(userId) {
     };
 
   } catch (error) {
-    console.error('No se pudo comprobar el estado del baneo:', error);
+    console.error(
+      'No se pudo comprobar el estado del baneo:',
+      error
+    );
 
-    // Si no podemos comprobarlo, no debemos dar por confirmado
-    // que el usuario está autorizado.
     return {
       banned: null,
       error: true
@@ -539,7 +616,7 @@ export async function checkUserBan(userId) {
 // ==================================================
 
 export async function initModeration(database, user) {
-  dbInstance = database;
+  dbInstance = database || db;
   activeUser = user;
 
   if (!isModerator(user)) {
@@ -551,20 +628,37 @@ export async function initModeration(database, user) {
 
   moderationInitialized = true;
 
+  const panel = $('#moderationTools');
+
+  if (panel) {
+    panel.hidden = false;
+  }
+
   await loadModerationData();
 }
+
+// ==================================================
+// ACTUALIZAR USUARIO ACTIVO
+// ==================================================
 
 export function updateModerationUser(user) {
   activeUser = user;
 
   if (!isModerator(user)) {
     const panel = $('#moderationTools');
-    if (panel) panel.hidden = true;
+
+    if (panel) {
+      panel.hidden = true;
+    }
+
     return;
   }
 
   if (moderationInitialized) {
     const panel = $('#moderationTools');
-    if (panel) panel.hidden = false;
+
+    if (panel) {
+      panel.hidden = false;
+    }
   }
 }
