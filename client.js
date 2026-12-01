@@ -272,7 +272,7 @@ installBadgeStyles();
 // TIPO DE CUENTA
 // --------------------------------------------------
 
-let selectedRole = 'caregiver';
+let selectedRole = 'staff';
 
 $$('[data-role]').forEach(button => {
   button.addEventListener('click', () => {
