@@ -38,7 +38,7 @@ import {
 // CONFIGURACIÓN
 // --------------------------------------------------
 
-const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ';
+const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ2';
 
 let currentUser = null;
 window.getCurrentUID = () => currentUser?.uid ?? null;
