@@ -33,6 +33,12 @@ import {
   updateModerationUser
 } from './moderation.js';
 
+import {
+  initSupport,
+  updateSupportUser,
+  destroySupport
+} from './support.js';
+
 // --------------------------------------------------
 // CONFIGURACIÓN
 // --------------------------------------------------
@@ -349,9 +355,21 @@ async function completeLogin(user, profile) {
     console.error('Error al iniciar moderación:', error);
   }
 }
+async function completeLogin(user, profile) {
   await validateBan(user.uid);
 
-  const normalized = normaliseUser(user, profile);
+  const publicSnapshot = await getDoc(
+    doc(db, 'publicProfiles', user.uid)
+  );
+
+  const publicProfile = publicSnapshot.exists()
+    ? publicSnapshot.data()
+    : {};
+
+  const normalized = normaliseUser(user, {
+    ...profile,
+    ...publicProfile
+  });
 
   if (enteringUid === user.uid && currentUser) return;
 
@@ -362,8 +380,12 @@ async function completeLogin(user, profile) {
   try {
     await initModeration(db, normalized);
     updateModerationUser(normalized);
+
+    initSupport(db, normalized);
+    updateSupportUser(normalized);
+
   } catch (error) {
-    console.error('Error al iniciar moderación:', error);
+    console.error('Error al iniciar los paneles:', error);
   }
 }
 
@@ -1637,6 +1659,8 @@ async function logout() {
     inboxUnsubscribe = null;
   }
 
+  destroySupport();
+
   if (enteringUid) {
     enteringUid = null;
   }
@@ -1679,27 +1703,28 @@ $('#composeButton')?.addEventListener('click', () => {
 onAuthStateChanged(auth, async user => {
   authReady = true;
 
-  if (!user) {
-    currentUser = null;
-    enteringUid = null;
+if (!user) {
+  currentUser = null;
+  enteringUid = null;
 
-    if (messagesUnsubscribe) {
-      messagesUnsubscribe();
-      messagesUnsubscribe = null;
-    }
-
-    if (inboxUnsubscribe) {
-      inboxUnsubscribe();
-      inboxUnsubscribe = null;
-    }
-
-    showScreen('authScreen');
-
-    updateModerationUser(null);
-
-    return;
+  if (messagesUnsubscribe) {
+    messagesUnsubscribe();
+    messagesUnsubscribe = null;
   }
 
+  if (inboxUnsubscribe) {
+    inboxUnsubscribe();
+    inboxUnsubscribe = null;
+  }
+
+  destroySupport();
+
+  showScreen('authScreen');
+
+  updateModerationUser(null);
+
+  return;
+}
   try {
     const snapshot = await getDoc(
       doc(db, 'users', user.uid)
