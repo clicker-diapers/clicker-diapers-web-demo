@@ -41,6 +41,7 @@ import {
 const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ';
 
 let currentUser = null;
+window.getCurrentUID = () => currentUser?.uid ?? null;
 let profiles = [];
 let activeConversation = null;
 let messagesUnsubscribe = null;
