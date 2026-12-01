@@ -321,6 +321,36 @@ async function validateBan(uid) {
 async function completeLogin(user, profile) {
   await validateBan(user.uid);
 
+  // Obtener también el perfil público, donde se guardan
+  // los cargos de empresa y los permisos del personal.
+  const publicSnapshot = await getDoc(
+    doc(db, 'publicProfiles', user.uid)
+  );
+
+  const publicProfile = publicSnapshot.exists()
+    ? publicSnapshot.data()
+    : {};
+
+  const normalized = normaliseUser(user, {
+    ...profile,
+    ...publicProfile
+  });
+
+  if (enteringUid === user.uid && currentUser) return;
+
+  enteringUid = user.uid;
+
+  enter(normalized);
+
+  try {
+    await initModeration(db, normalized);
+    updateModerationUser(normalized);
+  } catch (error) {
+    console.error('Error al iniciar moderación:', error);
+  }
+}
+  await validateBan(user.uid);
+
   const normalized = normaliseUser(user, profile);
 
   if (enteringUid === user.uid && currentUser) return;
