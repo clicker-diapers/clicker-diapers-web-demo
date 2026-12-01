@@ -19,6 +19,7 @@ let profiles = [];
 let bans = [];
 let moderationLogs = [];
 let moderationInitialized = false;
+let loadingModeration = false;
 
 const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -58,7 +59,7 @@ function installModerationPanel() {
 
   if (!page) {
     console.error(
-      'No se encuentra #staffAdminPage. Debe crearse antes de inicializar moderation.js.'
+      'Moderation: no se encuentra #staffAdminPage. Debe crearse antes de initModeration().'
     );
     return false;
   }
@@ -82,6 +83,7 @@ function installModerationPanel() {
     </div>
 
     <h3>Usuarios</h3>
+
     <div class="moderation-table-wrapper">
       <table class="moderation-table">
         <thead>
@@ -100,6 +102,7 @@ function installModerationPanel() {
     </div>
 
     <h3>Historial de moderación</h3>
+
     <div class="moderation-table-wrapper">
       <table class="moderation-table">
         <thead>
@@ -133,7 +136,9 @@ function installModerationPanel() {
 
     if (action === 'ban') {
       banUser(uid);
-    } else if (action === 'unban') {
+    }
+
+    if (action === 'unban') {
       unbanUser(uid);
     }
   });
@@ -143,9 +148,13 @@ function installModerationPanel() {
 
 async function loadModerationData() {
   if (!isModerator()) {
-    console.warn('Acceso denegado al panel de moderación.');
+    console.warn('Moderation: acceso denegado.');
     return;
   }
+
+  if (loadingModeration) return;
+
+  loadingModeration = true;
 
   const usersContainer = $('#moderationUsers');
   const historyContainer = $('#moderationHistory');
@@ -189,17 +198,23 @@ async function loadModerationData() {
     renderModerationHistory();
 
   } catch (error) {
-    console.error('Error cargando los datos de moderación:', error);
+    console.error(
+      'Moderation: error cargando los datos:',
+      error
+    );
 
     if (usersContainer) {
       usersContainer.innerHTML =
-        '<tr><td colspan="5">No se pudieron cargar los usuarios. Comprueba los permisos de Firestore.</td></tr>';
+        '<tr><td colspan="5">Error al cargar usuarios. Comprueba los permisos de Firestore.</td></tr>';
     }
 
     if (historyContainer) {
       historyContainer.innerHTML =
-        '<tr><td colspan="5">No se pudo cargar el historial.</td></tr>';
+        '<tr><td colspan="5">Error al cargar el historial.</td></tr>';
     }
+
+  } finally {
+    loadingModeration = false;
   }
 }
 
@@ -207,17 +222,19 @@ function renderModerationStats() {
   const container = $('#moderationStats');
   if (!container) return;
 
-  const activeBans = bans.filter(ban => isBanActive(ban)).length;
+  const activeBans = bans.filter(isBanActive).length;
 
   container.innerHTML = `
     <div class="moderation-stat">
       <strong>${profiles.length}</strong>
       <span>Usuarios</span>
     </div>
+
     <div class="moderation-stat">
       <strong>${activeBans}</strong>
       <span>Baneos activos</span>
     </div>
+
     <div class="moderation-stat">
       <strong>${moderationLogs.length}</strong>
       <span>Registros</span>
@@ -226,7 +243,7 @@ function renderModerationStats() {
 }
 
 function isBanActive(ban) {
-  if (!ban || !ban.active) return false;
+  if (!ban || ban.active !== true) return false;
 
   if (ban.type === 'permanent') return true;
 
@@ -358,11 +375,9 @@ async function banUser(uid) {
     expiresAt = new Date(Date.now() + days * 86400000);
   }
 
-  const confirmed = confirm(
+  if (!confirm(
     `¿Confirmas el baneo de ${uid}?\nMotivo: ${reason.trim()}`
-  );
-
-  if (!confirmed) return;
+  )) return;
 
   try {
     const banRef = doc(dbInstance, 'bans', uid);
@@ -394,8 +409,10 @@ async function banUser(uid) {
     await loadModerationData();
 
   } catch (error) {
-    console.error('Error aplicando el baneo:', error);
-    alert('No se pudo aplicar el baneo. Comprueba las reglas de Firestore.');
+    console.error('Moderation: error aplicando el baneo:', error);
+    alert(
+      `No se pudo aplicar el baneo.\n${error.message || 'Comprueba las Rules de Firestore.'}`
+    );
   }
 }
 
@@ -407,11 +424,9 @@ async function unbanUser(uid) {
 
   if (!uid) return;
 
-  const confirmed = confirm(
-    `¿Seguro que quieres retirar el baneo de ${uid}?`
-  );
-
-  if (!confirmed) return;
+  if (!confirm(`¿Seguro que quieres retirar el baneo de ${uid}?`)) {
+    return;
+  }
 
   try {
     const banRef = doc(dbInstance, 'bans', uid);
@@ -425,7 +440,9 @@ async function unbanUser(uid) {
     const banData = banSnapshot.data();
 
     await updateDoc(banRef, {
-      active: false
+      active: false,
+      unbannedAt: serverTimestamp(),
+      unbannedBy: getUserId(activeUser)
     });
 
     await addDoc(collection(dbInstance, 'moderationLogs'), {
@@ -441,8 +458,10 @@ async function unbanUser(uid) {
     await loadModerationData();
 
   } catch (error) {
-    console.error('Error retirando el baneo:', error);
-    alert('No se pudo retirar el baneo. Comprueba las reglas de Firestore.');
+    console.error('Moderation: error retirando el baneo:', error);
+    alert(
+      `No se pudo retirar el baneo.\n${error.message || 'Comprueba las Rules de Firestore.'}`
+    );
   }
 }
 
@@ -451,7 +470,7 @@ export async function checkUserBan(userId) {
 
   try {
     const snapshot = await getDoc(
-      doc(db, 'bans', userId)
+      doc(dbInstance, 'bans', userId)
     );
 
     if (!snapshot.exists()) return null;
@@ -463,7 +482,7 @@ export async function checkUserBan(userId) {
     return ban;
 
   } catch (error) {
-    console.error('Error comprobando el baneo:', error);
+    console.error('Moderation: error comprobando el baneo:', error);
     throw error;
   }
 }
@@ -472,8 +491,18 @@ export async function initModeration(database, user) {
   dbInstance = database || db;
   activeUser = user || null;
 
+  console.log(
+    'Moderation: inicializando.',
+    {
+      uid: getUserId(activeUser),
+      isAdmin: getUserId(activeUser) === ADMIN_UID,
+      isModerator: isModerator(activeUser)
+    }
+  );
+
   if (!isModerator(activeUser)) {
     moderationInitialized = false;
+    console.warn('Moderation: el usuario no tiene permisos.');
     return false;
   }
 
