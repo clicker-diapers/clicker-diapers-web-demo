@@ -486,8 +486,14 @@ $('#loginForm')?.addEventListener('submit', async event => {
     await completeLogin(user, snapshot.data());
 
   } catch (error) {
-    alertBox($('#loginNotice'), firebaseErrorMessage(error));
-  }
+  console.error('ERROR COMPLETO AL INICIAR SESIÓN:', error);
+
+  alert(
+    'Error al iniciar sesión:\n' +
+    (error.code || '') + '\n' +
+    (error.message || error)
+  );
+}
 });
 
 // --------------------------------------------------
