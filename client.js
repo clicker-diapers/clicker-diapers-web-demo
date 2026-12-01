@@ -313,11 +313,10 @@ async function validateBan(uid) {
     ? 'El bloqueo es permanente.'
     : 'La cuenta tiene un bloqueo temporal.';
 
-  throw new Error(
-    Tu cuenta está suspendida. Motivo: ${reason}. ${expiry}
-  );
+throw new Error(
+  `Tu cuenta está suspendida. Motivo: ${reason}. ${expiry}`
+);
 }
-
 async function completeLogin(user, profile) {
   await validateBan(user.uid);
 
@@ -335,23 +334,6 @@ async function completeLogin(user, profile) {
     ...profile,
     ...publicProfile
   });
-
-  if (enteringUid === user.uid && currentUser) return;
-
-  enteringUid = user.uid;
-
-  enter(normalized);
-
-  try {
-    await initModeration(db, normalized);
-    updateModerationUser(normalized);
-  } catch (error) {
-    console.error('Error al iniciar moderación:', error);
-  }
-}
-  await validateBan(user.uid);
-
-  const normalized = normaliseUser(user, profile);
 
   if (enteringUid === user.uid && currentUser) return;
 
@@ -546,8 +528,8 @@ function enter(user) {
   const initial = name.slice(0, 1).toUpperCase();
 
   if ($('#profileName')) {
-    $('#profileName').innerHTML =
-      ${escapeHtml(name)} ${getBadgesHTML(user)};
+$('#profileName').innerHTML =
+  `${escapeHtml(name)} ${getBadgesHTML(user)}`;
   }
 
 const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ2';
@@ -573,7 +555,7 @@ function getPublicRole(user) {
 }
   if ($('#profileAvatar')) {
     $('#profileAvatar').innerHTML = user.photoURL
-      ? <img src="${escapeHtml(user.photoURL)}" alt="Foto de perfil">
+      ? `<img src="${escapeHtml(user.photoURL)}" alt="Foto de perfil">`
       : escapeHtml(initial);
   }
 
