@@ -521,16 +521,27 @@ function enter(user) {
       `${escapeHtml(name)} ${getBadgesHTML(user)}`;
   }
 
-  if ($('#profileMeta')) {
-    $('#profileMeta').textContent =
-      (user.role === 'family'
-        ? 'Familia'
-        : user.role === 'staff'
-          ? 'Equipo Clicker Diapers'
-          : 'Niñero/a') +
-      (user.location ? ` · ${user.location}` : '');
+const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ2';
+
+function getPublicRole(user) {
+  if (!user) return '';
+
+  const uid = user.uid || user.id;
+
+  if (user.role === 'staff' || uid === ADMIN_UID) {
+    return 'STAFF';
   }
 
+  if (user.role === 'caregiver') {
+    return 'Niñero/a';
+  }
+
+  if (user.role === 'family') {
+    return 'Familia';
+  }
+
+  return 'Usuario';
+}
   if ($('#profileAvatar')) {
     $('#profileAvatar').innerHTML = user.photoURL
       ? `<img src="${escapeHtml(user.photoURL)}" alt="Foto de perfil">`
