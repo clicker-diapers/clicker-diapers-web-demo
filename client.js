@@ -40,8 +40,6 @@ import {
 const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ2';
 
 let currentUser = null;
-window.getCurrentUID = () => currentUser?.uid ?? null;
-
 let profiles = [];
 let activeConversation = null;
 let messagesUnsubscribe = null;
@@ -50,10 +48,11 @@ let searchTimer = null;
 let pendingPhotoFile = null;
 let clearExistingPhoto = false;
 let enteringUid = null;
-let authReady = false;
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => Array.from(document.querySelectorAll(selector));
+
+window.getCurrentUID = () => currentUser?.uid ?? null;
 
 function alertBox(element, message, ok = false) {
   if (!element) return;
@@ -83,9 +82,7 @@ function firebaseErrorMessage(error) {
     'permission-denied': 'Firebase ha bloqueado esta operación. Revisa las reglas de seguridad.'
   };
 
-  return messages[error?.code] ||
-    error?.message ||
-    'No se pudo completar la operación.';
+  return messages[error?.code] || error?.message || 'No se pudo completar la operación.';
 }
 
 function showScreen(id) {
@@ -130,7 +127,7 @@ function normaliseUser(user, profile = {}) {
 }
 
 // --------------------------------------------------
-// CONTENEDORES DE PÁGINAS Y NAVEGACIÓN
+// CONTENEDORES Y NAVEGACIÓN
 // --------------------------------------------------
 
 function getPagesRoot() {
@@ -159,21 +156,14 @@ function getNavigationRoot() {
     return firstNavItem.parentElement;
   }
 
-  const app = $('#appScreen');
-
-  if (app) return app;
-
-  console.error('No se encuentra un contenedor de navegación.');
-  return null;
+  return $('#appScreen');
 }
 
 function createNavigationButton(id, label, callback) {
   let button = document.getElementById(id);
-
   if (button) return button;
 
   const nav = getNavigationRoot();
-
   if (!nav) return null;
 
   button = document.createElement('button');
@@ -183,7 +173,6 @@ function createNavigationButton(id, label, callback) {
   button.addEventListener('click', callback);
 
   nav.appendChild(button);
-
   return button;
 }
 
@@ -268,7 +257,7 @@ function getBadgesHTML(profile = {}) {
 installBadgeStyles();
 
 // --------------------------------------------------
-// TIPO DE CUENTA
+// TIPO DE CUENTA Y PANTALLAS
 // --------------------------------------------------
 
 let selectedRole = 'staff';
@@ -296,32 +285,28 @@ $$('[data-show]').forEach(button => {
 });
 
 // --------------------------------------------------
-// CONTROL DE ACCESO Y MODERACIÓN
+// MODERACIÓN Y BLOQUEOS
 // --------------------------------------------------
 
 async function validateBan(uid) {
   const ban = await checkUserBan(uid);
-
-  // checkUserBan devuelve el documento del baneo si está activo.
   if (!ban) return;
 
   await signOut(auth);
 
   const reason = ban.reason || 'Incumplimiento de las normas.';
-
   const expiry = ban.type === 'permanent'
     ? 'El bloqueo es permanente.'
     : 'La cuenta tiene un bloqueo temporal.';
 
-throw new Error(
-  `Tu cuenta está suspendida. Motivo: ${reason}. ${expiry}`
-);
+  throw new Error(
+    `Tu cuenta está suspendida. Motivo: ${reason}. ${expiry}`
+  );
 }
+
 async function completeLogin(user, profile) {
   await validateBan(user.uid);
 
-  // Obtener también el perfil público, donde se guardan
-  // los cargos de empresa y los permisos del personal.
   const publicSnapshot = await getDoc(
     doc(db, 'publicProfiles', user.uid)
   );
@@ -338,7 +323,6 @@ async function completeLogin(user, profile) {
   if (enteringUid === user.uid && currentUser) return;
 
   enteringUid = user.uid;
-
   enter(normalized);
 
   try {
@@ -392,7 +376,6 @@ $('#registerForm')?.addEventListener('submit', async event => {
     const user = credential.user;
 
     stage = 'Actualizar nombre';
-
     await updateProfile(user, { displayName: name });
 
     const userData = {
@@ -409,11 +392,9 @@ $('#registerForm')?.addEventListener('submit', async event => {
     };
 
     stage = 'Guardar cuenta privada';
-
     await setDoc(doc(db, 'users', user.uid), userData);
 
     stage = 'Crear perfil público';
-
     await setDoc(doc(db, 'publicProfiles', user.uid), {
       uid: user.uid,
       name,
@@ -450,7 +431,7 @@ $('#registerForm')?.addEventListener('submit', async event => {
   } catch (error) {
     console.error('Error de registro:', stage, error);
 
-        alertBox(
+    alertBox(
       $('#registerNotice'),
       `Fallo en: ${stage}. ${firebaseErrorMessage(error)}`
     );
@@ -475,7 +456,6 @@ $('#loginForm')?.addEventListener('submit', async event => {
     );
 
     const user = credential.user;
-
     const snapshot = await getDoc(doc(db, 'users', user.uid));
 
     if (!snapshot.exists()) {
@@ -486,14 +466,14 @@ $('#loginForm')?.addEventListener('submit', async event => {
     await completeLogin(user, snapshot.data());
 
   } catch (error) {
-  console.error('ERROR COMPLETO AL INICIAR SESIÓN:', error);
+    console.error('ERROR COMPLETO AL INICIAR SESIÓN:', error);
 
-  alert(
-    'Error al iniciar sesión:\n' +
-    (error.code || '') + '\n' +
-    (error.message || error)
-  );
-}
+    alert(
+      'Error al iniciar sesión:\n' +
+      (error.code || '') + '\n' +
+      (error.message || error)
+    );
+  }
 });
 
 // --------------------------------------------------
@@ -525,6 +505,18 @@ $('#forgot')?.addEventListener('click', async () => {
 // ENTRAR EN LA APLICACIÓN
 // --------------------------------------------------
 
+function getPublicRole(user) {
+  if (!user) return '';
+
+  const uid = user.uid || user.id;
+
+  if (user.role === 'staff' || uid === ADMIN_UID) return 'STAFF';
+  if (user.role === 'caregiver') return 'Niñero/a';
+  if (user.role === 'family') return 'Familia';
+
+  return 'Usuario';
+}
+
 function enter(user) {
   currentUser = user;
 
@@ -534,35 +526,14 @@ function enter(user) {
   const initial = name.slice(0, 1).toUpperCase();
 
   if ($('#profileName')) {
-$('#profileName').innerHTML =
-  `${escapeHtml(name)} ${getBadgesHTML(user)}`;
+    $('#profileName').innerHTML =
+      `${escapeHtml(name)} ${getBadgesHTML(user)}`;
   }
 
-const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ2';
-
-function getPublicRole(user) {
-  if (!user) return '';
-
-  const uid = user.uid || user.id;
-
-  if (user.role === 'staff' || uid === ADMIN_UID) {
-    return 'STAFF';
-  }
-
-  if (user.role === 'caregiver') {
-    return 'Niñero/a';
-  }
-
-  if (user.role === 'family') {
-    return 'Familia';
-  }
-
-  return 'Usuario';
-}
   if ($('#profileAvatar')) {
     $('#profileAvatar').innerHTML = user.photoURL
-  ? `<img src="${escapeHtml(user.photoURL)}" alt="Foto de perfil">`
-  : escapeHtml(initial);
+      ? `<img src="${escapeHtml(user.photoURL)}" alt="Foto de perfil">`
+      : escapeHtml(initial);
   }
 
   if ($('#composeAvatar')) {
@@ -617,7 +588,7 @@ async function loadOwnBadges(userId) {
 
     if ($('#profileName')) {
       $('#profileName').innerHTML =
-        ${escapeHtml(currentUser.name)} ${getBadgesHTML(profile)};
+        `${escapeHtml(currentUser.name)} ${getBadgesHTML(profile)}`;
     }
   } catch (error) {
     console.error('Error al cargar insignias:', error);
@@ -632,9 +603,7 @@ async function loadProfiles() {
   if (!currentUser) return;
 
   try {
-    const snapshot = await getDocs(
-      collection(db, 'publicProfiles')
-    );
+    const snapshot = await getDocs(collection(db, 'publicProfiles'));
 
     profiles = snapshot.docs
       .map(item => ({ id: item.id, ...item.data() }))
@@ -648,7 +617,7 @@ async function loadProfiles() {
   } catch (error) {
     if ($('#peopleList')) {
       $('#peopleList').innerHTML =
-        <div class="empty-state">${escapeHtml(firebaseErrorMessage(error))}</div>;
+        `<div class="empty-state">${escapeHtml(firebaseErrorMessage(error))}</div>`;
     }
   }
 }
@@ -682,7 +651,7 @@ function renderPeople() {
     <article class="person">
       <div class="person-avatar">
         ${user.photoURL
-          ? <img src="${escapeHtml(user.photoURL)}" alt="">
+          ? `<img src="${escapeHtml(user.photoURL)}" alt="">`
           : escapeHtml((user.displayName || 'U').slice(0, 1).toUpperCase())}
       </div>
       <div>
@@ -695,7 +664,7 @@ function renderPeople() {
 }
 
 // --------------------------------------------------
-// NAVEGACIÓN
+// NAVEGACIÓN ENTRE PÁGINAS
 // --------------------------------------------------
 
 function showArea(area) {
@@ -725,14 +694,10 @@ function showSearchPage() {
   showArea('search');
 
   $$('[data-page]').forEach(item => {
-    item.classList.toggle(
-      'active',
-      item.dataset.page === 'search'
-    );
+    item.classList.toggle('active', item.dataset.page === 'search');
   });
 
   $('#searchPage')?.scrollIntoView({ block: 'start' });
-
   searchCaregivers();
 }
 
@@ -746,13 +711,10 @@ async function searchCaregivers() {
   const list = $('#caregiverResults');
   if (!list) return;
 
-  list.innerHTML =
-    '<div class="empty-state">Buscando perfiles…</div>';
+  list.innerHTML = '<div class="empty-state">Buscando perfiles…</div>';
 
   try {
-    const snapshot = await getDocs(
-      collection(db, 'publicProfiles')
-    );
+    const snapshot = await getDocs(collection(db, 'publicProfiles'));
 
     let caregivers = snapshot.docs
       .map(item => ({ id: item.id, ...item.data() }))
@@ -761,17 +723,11 @@ async function searchCaregivers() {
         profile.uid !== currentUser.id
       );
 
-    const location = ($('#filterLocation')?.value || '')
-      .trim()
-      .toLowerCase();
-
+    const location = ($('#filterLocation')?.value || '').trim().toLowerCase();
     const minPrice = Number($('#filterMinPrice')?.value || 0);
     const maxPrice = Number($('#filterMaxPrice')?.value || Infinity);
     const minExperience = Number($('#filterExperience')?.value || 0);
-
-    const language = ($('#filterLanguage')?.value || '')
-      .trim()
-      .toLowerCase();
+    const language = ($('#filterLanguage')?.value || '').trim().toLowerCase();
 
     if (location) {
       caregivers = caregivers.filter(person =>
@@ -788,9 +744,7 @@ async function searchCaregivers() {
         return false;
       }
 
-      const experience = Number(person.experience || 0);
-
-      if (experience < minExperience) return false;
+      if (Number(person.experience || 0) < minExperience) return false;
 
       if (
         language &&
@@ -824,8 +778,7 @@ async function searchCaregivers() {
     }
 
     if ($('#searchSummary')) {
-      $('#searchSummary').textContent =
-        ${caregivers.length} resultados;
+      $('#searchSummary').textContent = `${caregivers.length} resultados`;
     }
 
     if (!caregivers.length) {
@@ -841,7 +794,7 @@ async function searchCaregivers() {
       <article class="care-card">
         <div class="care-photo">
           ${person.photoURL
-            ? <img src="${escapeHtml(person.photoURL)}" alt="">
+            ? `<img src="${escapeHtml(person.photoURL)}" alt="">`
             : escapeHtml((person.displayName || 'U').slice(0, 1).toUpperCase())}
         </div>
         <div class="care-card-body">
@@ -850,16 +803,16 @@ async function searchCaregivers() {
           <p class="care-bio">${escapeHtml(person.bio || 'Sin descripción todavía.')}</p>
           <div class="care-tags">
             ${person.experience
-              ? <span class="care-tag">${escapeHtml(person.experience)} años de experiencia</span>
+              ? `<span class="care-tag">${escapeHtml(person.experience)} años de experiencia</span>`
               : ''}
             ${person.languages
-              ? <span class="care-tag">${escapeHtml(person.languages)}</span>
+              ? `<span class="care-tag">${escapeHtml(person.languages)}</span>`
               : ''}
           </div>
           <div class="care-bottom">
             <span class="care-price">
               ${person.price !== ''
-                ? ${escapeHtml(person.price)} €/h
+                ? `${escapeHtml(person.price)} €/h`
                 : 'Precio no indicado'}
             </span>
           </div>
@@ -879,7 +832,7 @@ async function searchCaregivers() {
 
   } catch (error) {
     list.innerHTML =
-      <div class="empty-state">${escapeHtml(firebaseErrorMessage(error))}</div>;
+      `<div class="empty-state">${escapeHtml(firebaseErrorMessage(error))}</div>`;
   }
 }
 
@@ -908,7 +861,7 @@ function openCaregiver(id) {
       <div class="detail-hero">
         <div class="detail-photo">
           ${person.photoURL
-            ? <img src="${escapeHtml(person.photoURL)}" alt="">
+            ? `<img src="${escapeHtml(person.photoURL)}" alt="">`
             : escapeHtml((person.displayName || 'U').slice(0, 1).toUpperCase())}
         </div>
         <div class="detail-title">
@@ -917,7 +870,7 @@ function openCaregiver(id) {
           <p>${escapeHtml(person.location || 'Localidad no indicada')}</p>
           <div class="detail-rate">
             ${person.price !== ''
-              ? ${escapeHtml(person.price)} €/h
+              ? `${escapeHtml(person.price)} €/h`
               : 'Precio no indicado'}
           </div>
           <p>${escapeHtml(person.bio || 'Sin descripción todavía.')}</p>
@@ -941,7 +894,7 @@ function openCaregiver(id) {
 $('#backToSearch')?.addEventListener('click', showSearchPage);
 
 // --------------------------------------------------
-// EDITOR DE PERFIL
+// EDITOR DE PERFIL Y FOTOGRAFÍAS
 // --------------------------------------------------
 
 function setPhotoPreview(data) {
@@ -950,7 +903,7 @@ function setPhotoPreview(data) {
 
   if (data) {
     preview.innerHTML =
-      <img src="${escapeHtml(data)}" alt="Vista previa de la foto">;
+      `<img src="${escapeHtml(data)}" alt="Vista previa de la foto">`;
   } else {
     preview.textContent =
       currentUser?.name?.slice(0, 1).toUpperCase() || 'CD';
@@ -973,7 +926,6 @@ async function openProfileEditor() {
     if ($('#profileEducation')) $('#profileEducation').value = profile.education || '';
     if ($('#profileLanguages')) $('#profileLanguages').value = profile.languages || '';
     if ($('#profileServices')) $('#profileServices').value = profile.services || '';
-
     if ($('#profilePhoto')) $('#profilePhoto').value = '';
 
     pendingPhotoFile = null;
@@ -1017,7 +969,6 @@ $('#removePhoto')?.addEventListener('click', () => {
   clearExistingPhoto = true;
 
   if ($('#profilePhoto')) $('#profilePhoto').value = '';
-
   setPhotoPreview('');
 });
 
@@ -1030,19 +981,11 @@ $('#caregiverProfileForm')?.addEventListener('submit', async event => {
 
   if (!currentUser || currentUser.role !== 'caregiver') return;
 
-  const button = event.currentTarget.querySelector(
-    'button[type="submit"]'
-  );
-
+  const button = event.currentTarget.querySelector('button[type="submit"]');
   if (button) button.disabled = true;
 
   try {
-    const profileRef = doc(
-      db,
-      'publicProfiles',
-      currentUser.id
-    );
-
+    const profileRef = doc(db, 'publicProfiles', currentUser.id);
     const snapshot = await getDoc(profileRef);
     const oldProfile = snapshot.exists() ? snapshot.data() : {};
 
@@ -1052,7 +995,7 @@ $('#caregiverProfileForm')?.addEventListener('submit', async event => {
     if (pendingPhotoFile) {
       const photoRef = ref(
         storage,
-        profilePhotos/${currentUser.id}/${Date.now()}_${pendingPhotoFile.name}
+        `profilePhotos/${currentUser.id}/${Date.now()}_${pendingPhotoFile.name}`
       );
 
       await uploadBytes(photoRef, pendingPhotoFile);
@@ -1113,11 +1056,7 @@ $('#caregiverProfileForm')?.addEventListener('submit', async event => {
 
   } catch (error) {
     console.error('Error al guardar perfil:', error);
-
-    alertBox(
-      $('#profileSaveNotice'),
-      firebaseErrorMessage(error)
-    );
+    alertBox($('#profileSaveNotice'), firebaseErrorMessage(error));
 
   } finally {
     if (button) button.disabled = false;
@@ -1145,10 +1084,7 @@ async function openContactDialog(userId) {
     dialog.showModal();
   } else {
     const message = prompt('Escribe tu primer mensaje:');
-
-    if (message) {
-      await sendFirstMessage(userId, message);
-    }
+    if (message) await sendFirstMessage(userId, message);
   }
 }
 
@@ -1248,9 +1184,7 @@ function listenInbox() {
             id => id !== currentUser.id
           );
 
-          const person = profiles.find(
-            profile => profile.id === otherId
-          );
+          const person = profiles.find(profile => profile.id === otherId);
 
           return {
             id: chatDoc.id,
@@ -1286,18 +1220,12 @@ function listenInbox() {
 }
 
 function openConversation(chatId, otherId) {
-  activeConversation = {
-    id: chatId,
-    otherId
-  };
+  activeConversation = { id: chatId, otherId };
 
-  const person = profiles.find(
-    profile => profile.id === otherId
-  );
+  const person = profiles.find(profile => profile.id === otherId);
 
   if ($('#chatHeader')) {
-    $('#chatHeader').textContent =
-      person?.displayName || 'Conversación';
+    $('#chatHeader').textContent = person?.displayName || 'Conversación';
   }
 
   if ($('#chatView')) $('#chatView').hidden = false;
@@ -1398,11 +1326,7 @@ function installCompanyPanel() {
     root.appendChild(page);
   }
 
-  createNavigationButton(
-    'companyNav',
-    'Empresa',
-    showCompanyPage
-  );
+  createNavigationButton('companyNav', 'Empresa', showCompanyPage);
 }
 
 async function showCompanyPage() {
@@ -1422,9 +1346,7 @@ async function loadCompanyProfiles() {
   if (!container) return;
 
   try {
-    const snapshot = await getDocs(
-      collection(db, 'publicProfiles')
-    );
+    const snapshot = await getDocs(collection(db, 'publicProfiles'));
 
     const people = snapshot.docs.map(item => ({
       id: item.id,
@@ -1470,10 +1392,10 @@ async function saveCompanyProfile(uid) {
   if (!isAdmin()) return;
 
   const verificationStatus =
-    $([data-verification="${uid}"])?.value;
+    $(`[data-verification="${uid}"]`)?.value;
 
   const companyRole =
-    $([data-company-role="${uid}"])?.value || null;
+    $(`[data-company-role="${uid}"]`)?.value || null;
 
   if (!['unverified', 'partial', 'verified'].includes(verificationStatus)) {
     alert('Estado de verificación no válido.');
@@ -1486,8 +1408,6 @@ async function saveCompanyProfile(uid) {
   }
 
   try {
-    // Solo se modifica el perfil público.
-    // Las reglas actuales no permiten actualizar users desde el cliente.
     await updateDoc(
       doc(db, 'publicProfiles', uid),
       {
@@ -1497,7 +1417,6 @@ async function saveCompanyProfile(uid) {
     );
 
     alert('Perfil actualizado.');
-
     await loadCompanyProfiles();
 
   } catch (error) {
@@ -1597,10 +1516,7 @@ $$('[data-page]').forEach(button => {
     }
 
     $$('[data-page]').forEach(item => {
-      item.classList.toggle(
-        'active',
-        item.dataset.page === page
-      );
+      item.classList.toggle('active', item.dataset.page === page);
     });
 
     if (page === 'people') {
@@ -1625,9 +1541,7 @@ async function logout() {
     inboxUnsubscribe = null;
   }
 
-  if (enteringUid) {
-    enteringUid = null;
-  }
+  enteringUid = null;
 
   try {
     await signOut(auth);
@@ -1644,7 +1558,6 @@ async function logout() {
 
   if ($('#loginPane')) $('#loginPane').hidden = false;
   if ($('#registerPane')) $('#registerPane').hidden = true;
-
   if ($('#companyPage')) $('#companyPage').hidden = true;
   if ($('#staffAdminPage')) $('#staffAdminPage').hidden = true;
 }
@@ -1665,8 +1578,6 @@ $('#composeButton')?.addEventListener('click', () => {
 // --------------------------------------------------
 
 onAuthStateChanged(auth, async user => {
-  authReady = true;
-
   if (!user) {
     currentUser = null;
     enteringUid = null;
@@ -1682,16 +1593,12 @@ onAuthStateChanged(auth, async user => {
     }
 
     showScreen('authScreen');
-
     updateModerationUser(null);
-
     return;
   }
 
   try {
-    const snapshot = await getDoc(
-      doc(db, 'users', user.uid)
-    );
+    const snapshot = await getDoc(doc(db, 'users', user.uid));
 
     if (!snapshot.exists()) {
       console.warn(
