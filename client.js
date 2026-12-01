@@ -450,11 +450,10 @@ $('#registerForm')?.addEventListener('submit', async event => {
   } catch (error) {
     console.error('Error de registro:', stage, error);
 
-    alertBox(
-  $('#registerNotice'),
-  `Fallo en: ${stage}. ${firebaseErrorMessage(error)}`
-);
-);
+        alertBox(
+      $('#registerNotice'),
+      `Fallo en: ${stage}. ${firebaseErrorMessage(error)}`
+    );
   }
 });
 
