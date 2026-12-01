@@ -38,7 +38,7 @@ import {
   deleteObject
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-storage.js";
 
-// CONFIGURACIÓN DE CLICKER DIAPERS
+// CONFIGURACIÓN ORIGINAL DE CLICKER DIAPERS
 const firebaseConfig = {
   apiKey: "AIzaSyBDkfciJaOitzHEM2bugbQsZ5_pdvw-YCQ",
   authDomain: "clicker-diapers-web-demo.firebaseapp.com",
@@ -55,7 +55,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
 
-// EXPORTAR SERVICIOS Y FUNCIONES
+// EXPORTACIONES
 export {
   app,
   auth,
