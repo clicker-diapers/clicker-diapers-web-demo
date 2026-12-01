@@ -259,7 +259,7 @@ function getBadgesHTML(profile = {}) {
   const badge = badges[profile.companyRole];
 
   if (badge) {
-    html += <span class="cd-company-badge ${badge[0]}" title="${badge[2]}">${badge[1]}</span>;
+    html += `<span class="cd-company-badge ${badge[0]}" title="${badge[2]}">${badge[1]}</span>`;
   }
 
   return html + '</span>';
