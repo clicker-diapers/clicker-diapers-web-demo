@@ -4,64 +4,68 @@ import {
   collection,
   doc,
   addDoc,
-  getDocs,
+  getDoc,
   query,
   where,
-  orderBy,
   onSnapshot,
   updateDoc,
   serverTimestamp
 } from './firebase.js';
 
+// ======================================================
+// CONFIGURACIÓN
+// ======================================================
+
 const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ2';
 
 let dbInstance = db;
 let activeUser = null;
-let supportInitialized = false;
-let isStaff = false;
 
 let userTicketsUnsubscribe = null;
 let staffTicketsUnsubscribe = null;
 let messagesUnsubscribe = null;
 
-let userTickets = [];
-let staffTickets = [];
-let activeTicketId = null;
+let currentTicketId = null;
+let currentTicket = null;
+let currentView = '';
 
-const $ = (selector, root = document) =>
-  root.querySelector(selector);
+// ======================================================
+// UTILIDADES
+// ======================================================
+
+function isSupportStaff(user) {
+  if (!user) return false;
+
+  return user.uid === ADMIN_UID ||
+    (
+      user.role === 'staff' &&
+      ['moderator', 'support'].includes(user.companyRole)
+    );
+}
 
 function escapeHTML(value = '') {
-  return String(value).replace(/[&<>"']/g, char => ({
+  return String(value).replace(/[&<>"']/g, character => ({
     '&': '&amp;',
     '<': '&lt;',
     '>': '&gt;',
     '"': '&quot;',
     "'": '&#039;'
-  })[char]);
-}
-
-function getUid(user = activeUser) {
-  return user?.uid || user?.id || null;
-}
-
-function canModerate(user = activeUser) {
-  if (!user) return false;
-
-  if (getUid(user) === ADMIN_UID) return true;
-
-  return (
-    user.role === 'staff' &&
-    ['moderator', 'support'].includes(user.companyRole)
-  );
+  })[character]);
 }
 
 function formatDate(timestamp) {
-  const date = timestamp?.toDate?.();
+  if (!timestamp) return 'Fecha no disponible';
 
-  return date
-    ? date.toLocaleString('es-ES')
-    : 'Procesando fecha...';
+  const date = typeof timestamp.toDate === 'function'
+    ? timestamp.toDate()
+    : new Date(timestamp);
+
+  if (Number.isNaN(date.getTime())) return 'Fecha no disponible';
+
+  return date.toLocaleString('es-ES', {
+    dateStyle: 'short',
+    timeStyle: 'short'
+  });
 }
 
 function statusLabel(status) {
@@ -72,1022 +76,1007 @@ function statusLabel(status) {
     closed: 'Cerrado'
   };
 
-  return labels[status] || 'Desconocido';
+  return labels[status] || status;
 }
 
-function statusClass(status) {
-  return `ticket-status ticket-status-${escapeHTML(status || 'open')}`;
+function categoryLabel(category) {
+  return category === 'report' ? 'Denuncia' : 'Ayuda';
 }
 
-function stopListener(listener) {
-  if (typeof listener === 'function') listener();
+function getAppScreen() {
+  return document.querySelector('#appScreen');
 }
 
-function installStyles() {
-  if ($('#supportStyles')) return;
+function stopUserTicketsListener() {
+  if (userTicketsUnsubscribe) {
+    userTicketsUnsubscribe();
+    userTicketsUnsubscribe = null;
+  }
+}
+
+function stopStaffTicketsListener() {
+  if (staffTicketsUnsubscribe) {
+    staffTicketsUnsubscribe();
+    staffTicketsUnsubscribe = null;
+  }
+}
+
+function stopMessagesListener() {
+  if (messagesUnsubscribe) {
+    messagesUnsubscribe();
+    messagesUnsubscribe = null;
+  }
+}
+
+// ======================================================
+// ESTILOS
+// ======================================================
+
+function installSupportStyles() {
+  if (document.querySelector('#supportStyles')) return;
 
   const style = document.createElement('style');
   style.id = 'supportStyles';
 
   style.textContent = `
-    .support-page,
-    .support-staff-section {
-      color: var(--text, #222);
+    .support-container {
       width: 100%;
+      max-width: 1000px;
+      margin: 0 auto;
     }
 
     .support-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 20px;
+      margin-bottom: 22px;
     }
 
-    .support-actions,
-    .support-form,
-    .support-conversation {
+    .support-header h2 {
+      margin-bottom: 6px;
+    }
+
+    .support-grid {
       display: grid;
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin: 20px 0;
     }
 
-    .support-card,
-    .support-ticket,
-    .support-message {
-      border: 1px solid var(--border, #ddd);
+    .support-option,
+    .support-ticket-card {
+      background: var(--card-bg, #fff);
+      border: 1px solid var(--border-color, #ddd);
       border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 12px;
-      background: var(--card, #fff);
+      padding: 18px;
     }
 
-    .support-card h3,
-    .support-ticket h4 {
-      margin-top: 0;
-    }
-
-    .support-page button,
-    .support-staff-section button {
+    .support-option {
       cursor: pointer;
-      border: 0;
-      border-radius: 8px;
-      padding: 10px 14px;
+      text-align: left;
+      color: inherit;
       font: inherit;
     }
 
-    .support-primary {
-      background: var(--primary, #315efb);
-      color: white;
+    .support-option:hover,
+    .support-ticket-card:hover {
+      border-color: var(--primary-color, #3978e8);
     }
 
-    .support-secondary {
-      background: var(--secondary, #eee);
-      color: inherit;
+    .support-option h3 {
+      margin-top: 0;
+    }
+
+    .support-form {
+      display: grid;
+      gap: 12px;
+      margin-top: 18px;
     }
 
     .support-form input,
     .support-form textarea,
-    .support-reply textarea {
+    .support-form select,
+    .support-reply-form textarea,
+    .support-reply-form input,
+    .support-status-select {
       width: 100%;
       box-sizing: border-box;
       padding: 11px;
-      border: 1px solid var(--border, #ccc);
+      border: 1px solid var(--border-color, #ccc);
       border-radius: 8px;
       font: inherit;
-      background: var(--input-bg, #fff);
-      color: inherit;
     }
 
     .support-form textarea,
-    .support-reply textarea {
-      min-height: 110px;
+    .support-reply-form textarea {
+      min-height: 120px;
       resize: vertical;
     }
 
-    .support-ticket {
+    .support-button {
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 16px;
       cursor: pointer;
+      font: inherit;
+      font-weight: 600;
+      background: var(--primary-color, #3978e8);
+      color: white;
     }
 
-    .support-ticket:hover {
-      border-color: var(--primary, #315efb);
+    .support-button.secondary {
+      background: #e8e8e8;
+      color: #222;
     }
 
-    .ticket-status {
+    .support-button:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+
+    .support-ticket-card {
+      margin: 12px 0;
+    }
+
+    .support-ticket-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 13px;
+      opacity: .75;
+      margin: 8px 0;
+    }
+
+    .support-status {
       display: inline-block;
       padding: 4px 9px;
       border-radius: 20px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .ticket-status-open {
-      background: #e4efff;
-      color: #2456a6;
-    }
-
-    .ticket-status-in_progress {
-      background: #fff0cf;
-      color: #805500;
-    }
-
-    .ticket-status-resolved {
-      background: #dff5e7;
-      color: #176b36;
-    }
-
-    .ticket-status-closed {
       background: #eee;
-      color: #555;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .support-conversation {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 20px 0;
     }
 
     .support-message {
       max-width: 85%;
-      white-space: pre-wrap;
+      padding: 12px;
+      border-radius: 12px;
+      background: #eee;
+      color: #222;
       overflow-wrap: anywhere;
     }
 
     .support-message.own {
-      margin-left: auto;
-      background: var(--message-own, #e8efff);
+      align-self: flex-end;
+      background: #dceaff;
+    }
+
+    .support-message.staff {
+      border-left: 4px solid #3978e8;
     }
 
     .support-message small {
       display: block;
       opacity: .7;
-      margin-top: 8px;
+      margin-bottom: 6px;
+    }
+
+    .support-reply-form {
+      display: grid;
+      gap: 10px;
+      margin-top: 16px;
     }
 
     .support-empty {
       padding: 20px;
       text-align: center;
-      opacity: .75;
+      opacity: .7;
     }
 
-    .support-error {
-      color: #c62828;
-      padding: 10px 0;
-    }
-
-    .support-staff-ticket {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 12px;
+    .support-toolbar {
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
+      gap: 10px;
+      margin: 15px 0;
     }
 
-    .support-staff-ticket select {
-      padding: 8px;
+    .support-ticket-description {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      padding: 12px;
+      background: rgba(128,128,128,.08);
       border-radius: 8px;
     }
 
-    .support-back {
-      margin-bottom: 14px;
+    @media (max-width: 600px) {
+      .support-message {
+        max-width: 95%;
+      }
     }
   `;
 
   document.head.appendChild(style);
 }
 
-function installUserPage() {
-  const appScreen = $('#appScreen');
+// ======================================================
+// INSTALAR CENTRO DE AYUDA
+// ======================================================
 
+function installSupportButton() {
+  const sideLinks = document.querySelector('.side-links');
+  if (!sideLinks || document.querySelector('#openSupportCenter')) return;
+
+  const button = document.createElement('button');
+  button.id = 'openSupportCenter';
+  button.type = 'button';
+  button.className = 'support-button secondary';
+  button.textContent = 'Centro de ayuda';
+  button.style.width = '100%';
+  button.style.marginTop = '12px';
+
+  button.addEventListener('click', () => {
+    showSupportCenter();
+  });
+
+  sideLinks.appendChild(button);
+}
+
+// ======================================================
+// PÁGINA DEL CENTRO DE AYUDA
+// ======================================================
+
+function ensureSupportPage() {
+  const appScreen = getAppScreen();
   if (!appScreen) {
-    console.error('Support: no se encuentra #appScreen.');
-    return false;
+    console.error('No se encuentra #appScreen.');
+    return null;
   }
 
-  if (!$('#supportPage')) {
-    const page = document.createElement('section');
-    page.id = 'supportPage';
-    page.className = 'support-page';
-    page.dataset.page = 'support';
+  let page = document.querySelector('#supportCenterPage');
+
+  if (!page) {
+    page = document.createElement('section');
+    page.id = 'supportCenterPage';
     page.style.display = 'none';
-
     page.innerHTML = `
-      <div class="support-header">
-        <div>
-          <h2>Centro de ayuda</h2>
-          <p>Estamos aquí para ayudarte.</p>
-        </div>
-        <button type="button" class="support-secondary" id="supportBackHome">
-          Volver
-        </button>
-      </div>
-
-      <div id="supportHome">
-        <div class="support-card">
-          <h3>¿En qué podemos ayudarte?</h3>
-          <div class="support-actions">
-            <button type="button" class="support-primary" id="createHelpTicket">
-              Solicitar ayuda
-            </button>
-            <button type="button" class="support-secondary" id="createReportTicket">
-              Enviar un informe
-            </button>
-          </div>
-        </div>
-
-        <h3>Mis tickets</h3>
-        <div id="mySupportTickets">
-          <p class="support-empty">Cargando tus tickets...</p>
-        </div>
-      </div>
-
-      <div id="supportCreate" hidden>
-        <button type="button" class="support-secondary support-back" id="supportCancelCreate">
-          ← Volver a mis tickets
-        </button>
-
-        <h3 id="supportFormTitle">Nuevo ticket</h3>
-
-        <form class="support-form" id="supportCreateForm">
-          <label for="supportSubject">Asunto</label>
-          <input
-            id="supportSubject"
-            maxlength="120"
-            required
-            placeholder="Escribe el asunto"
-          >
-
-          <label for="supportDescription">Descripción</label>
-          <textarea
-            id="supportDescription"
-            maxlength="4000"
-            required
-            placeholder="Explica detalladamente qué ha ocurrido o qué necesitas."
-          ></textarea>
-
-          <p id="supportCreateError" class="support-error" hidden></p>
-
-          <button type="submit" class="support-primary" id="supportSubmit">
-            Crear ticket
-          </button>
-        </form>
-      </div>
-
-      <div id="supportConversation" hidden>
-        <button type="button" class="support-secondary support-back" id="supportBackTickets">
-          ← Volver a mis tickets
-        </button>
-
-        <div id="supportConversationHeader"></div>
-        <div id="supportMessages" class="support-conversation"></div>
-
-        <form id="supportReplyForm" class="support-reply">
-          <textarea
-            id="supportReplyText"
-            maxlength="4000"
-            required
-            placeholder="Escribe tu respuesta..."
-          ></textarea>
-          <p id="supportReplyError" class="support-error" hidden></p>
-          <button type="submit" class="support-primary">
-            Enviar respuesta
-          </button>
-        </form>
+      <div class="support-container">
+        <div id="supportPageContent"></div>
       </div>
     `;
-
     appScreen.appendChild(page);
   }
 
-  const sideLinks = $('.side-links');
-
-  if (sideLinks && !$('#supportCenterButton')) {
-    const button = document.createElement('button');
-    button.id = 'supportCenterButton';
-    button.type = 'button';
-    button.className = 'support-secondary';
-    button.textContent = 'Centro de ayuda';
-
-    sideLinks.appendChild(button);
-
-    button.addEventListener('click', openSupportCenter);
-  }
-
-  $('#supportBackHome')?.addEventListener('click', () => {
-    closeSupportCenter();
-  });
-
-  $('#createHelpTicket')?.addEventListener('click', () => {
-    showCreateForm('help');
-  });
-
-  $('#createReportTicket')?.addEventListener('click', () => {
-    showCreateForm('report');
-  });
-
-  $('#supportCancelCreate')?.addEventListener('click', showSupportHome);
-  $('#supportBackTickets')?.addEventListener('click', showSupportHome);
-
-  $('#supportCreateForm')?.addEventListener('submit', createTicket);
-  $('#supportReplyForm')?.addEventListener('submit', sendUserReply);
-
-  return true;
+  return page;
 }
 
-function openSupportCenter() {
-  const page = $('#supportPage');
+function showSupportPage() {
+  const page = ensureSupportPage();
   if (!page) return;
 
-  // Oculta las demás páginas de la aplicación.
-  document.querySelectorAll('#appScreen [data-page]').forEach(item => {
-    item.style.display = 'none';
+  document.querySelectorAll('#appScreen > [data-page]').forEach(element => {
+    element.style.display = 'none';
   });
 
-  page.style.display = '';
-  showSupportHome();
-  loadUserTickets();
+  document.querySelectorAll('#appScreen > section').forEach(element => {
+    if (element.id !== 'supportCenterPage') {
+      element.style.display = 'none';
+    }
+  });
+
+  page.style.display = 'block';
 }
 
-function closeSupportCenter() {
-  const page = $('#supportPage');
-  if (page) page.style.display = 'none';
-
-  stopListener(messagesUnsubscribe);
-  messagesUnsubscribe = null;
-  activeTicketId = null;
-}
-
-function showSupportHome() {
-  $('#supportHome').hidden = false;
-  $('#supportCreate').hidden = true;
-  $('#supportConversation').hidden = true;
-
-  stopListener(messagesUnsubscribe);
-  messagesUnsubscribe = null;
-  activeTicketId = null;
-}
-
-function showCreateForm(category) {
-  $('#supportHome').hidden = true;
-  $('#supportCreate').hidden = false;
-  $('#supportConversation').hidden = true;
-
-  $('#supportFormTitle').textContent =
-    category === 'report' ? 'Enviar un informe' : 'Solicitar ayuda';
-
-  $('#supportCreateForm').dataset.category = category;
-  $('#supportCreateError').hidden = true;
-  $('#supportSubject').value = '';
-  $('#supportDescription').value = '';
-}
-
-async function createTicket(event) {
-  event.preventDefault();
-
-  if (!activeUser || !getUid()) {
-    alert('Debes iniciar sesión para crear un ticket.');
+function showSupportCenter() {
+  if (!activeUser) {
+    alert('Inicia sesión para acceder al centro de ayuda.');
     return;
   }
 
-  const form = event.currentTarget;
-  const category = form.dataset.category;
+  currentView = 'home';
+  currentTicketId = null;
+  currentTicket = null;
 
-  const subject = $('#supportSubject').value.trim();
-  const description = $('#supportDescription').value.trim();
-  const errorContainer = $('#supportCreateError');
-  const submitButton = $('#supportSubmit');
+  stopMessagesListener();
 
-  if (!['help', 'report'].includes(category)) return;
+  showSupportPage();
 
-  if (!subject || !description) {
-    errorContainer.textContent = 'Completa todos los campos.';
-    errorContainer.hidden = false;
-    return;
-  }
+  const content = document.querySelector('#supportPageContent');
+  if (!content) return;
 
-  submitButton.disabled = true;
-  submitButton.textContent = 'Creando...';
-  errorContainer.hidden = true;
+  content.innerHTML = `
+    <div class="support-header">
+      <h2>Centro de ayuda</h2>
+      <p>¿En qué podemos ayudarte?</p>
+    </div>
 
-  try {
-    const ticketRef = await addDoc(
-      collection(dbInstance, 'supportTickets'),
-      {
-        ownerUid: getUid(),
-        category,
-        subject,
-        description,
-        status: 'open',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      }
-    );
+    <div class="support-grid">
+      <button class="support-option" id="supportAskHelp" type="button">
+        <h3>Solicitar ayuda</h3>
+        <p>Haz una pregunta o cuéntanos si tienes algún problema con Clicker Diapers.</p>
+      </button>
 
-    showSupportHome();
-    loadUserTickets();
-    openTicket(ticketRef.id, false);
+      <button class="support-option" id="supportMakeReport" type="button">
+        <h3>Enviar una denuncia</h3>
+        <p>Comunica un comportamiento inadecuado o una incidencia.</p>
+      </button>
+    </div>
 
-  } catch (error) {
-    console.error('Support: error creando ticket:', error);
+    <div class="support-toolbar">
+      <h3>Mis tickets</h3>
+      <button class="support-button secondary" id="refreshMyTickets" type="button">
+        Actualizar
+      </button>
+    </div>
 
-    errorContainer.textContent =
-      'No se ha podido crear el ticket. Comprueba tu conexión y los permisos de Firestore.';
-    errorContainer.hidden = false;
+    <div id="mySupportTickets">
+      <p class="support-empty">Cargando tus tickets...</p>
+    </div>
+  `;
 
-  } finally {
-    submitButton.disabled = false;
-    submitButton.textContent = 'Crear ticket';
-  }
+  document.querySelector('#supportAskHelp')?.addEventListener('click', () => {
+    showCreateTicketForm('help');
+  });
+
+  document.querySelector('#supportMakeReport')?.addEventListener('click', () => {
+    showCreateTicketForm('report');
+  });
+
+  document.querySelector('#refreshMyTickets')?.addEventListener('click', () => {
+    loadMyTickets();
+  });
+
+  loadMyTickets();
 }
 
-function loadUserTickets() {
-  if (!activeUser) return;
+// ======================================================
+// FORMULARIO DE CREACIÓN DE TICKETS
+// ======================================================
 
-  stopListener(userTicketsUnsubscribe);
+function showCreateTicketForm(category) {
+  currentView = 'create';
+  showSupportPage();
 
-  const container = $('#mySupportTickets');
-  if (!container) return;
+  const content = document.querySelector('#supportPageContent');
+  if (!content) return;
 
-  container.innerHTML =
-    '<p class="support-empty">Cargando tus tickets...</p>';
+  content.innerHTML = `
+    <button class="support-button secondary" id="backToSupport" type="button">
+      ← Volver
+    </button>
 
-  const ticketsQuery = query(
-    collection(dbInstance, 'supportTickets'),
-    where('ownerUid', '==', getUid())
-  );
+    <div class="support-header">
+      <h2>${category === 'report' ? 'Enviar una denuncia' : 'Solicitar ayuda'}</h2>
+      <p>
+        ${category === 'report'
+          ? 'Describe lo sucedido con el mayor detalle posible.'
+          : 'Explícanos qué necesitas y nuestro equipo te responderá.'}
+      </p>
+    </div>
 
-  userTicketsUnsubscribe = onSnapshot(
-    ticketsQuery,
-    snapshot => {
-      userTickets = snapshot.docs
-        .map(item => ({
-          id: item.id,
-          ...item.data()
-        }))
-        .sort((a, b) => {
-          const dateA = a.updatedAt?.toMillis?.() || 0;
-          const dateB = b.updatedAt?.toMillis?.() || 0;
-          return dateB - dateA;
-        });
+    <form class="support-form" id="createSupportTicketForm">
+      <label for="supportSubject">Asunto</label>
+      <input
+        id="supportSubject"
+        type="text"
+        maxlength="120"
+        required
+        placeholder="Escribe el asunto"
+      >
 
-      renderUserTickets();
-    },
-    error => {
-      console.error('Support: error cargando tickets:', error);
+      <label for="supportDescription">Descripción</label>
+      <textarea
+        id="supportDescription"
+        maxlength="4000"
+        required
+        placeholder="Explica aquí tu consulta o denuncia..."
+      ></textarea>
 
-      container.innerHTML =
-        '<p class="support-error">No se han podido cargar tus tickets. Comprueba los permisos de Firestore.</p>';
+      <button class="support-button" id="submitSupportTicket" type="submit">
+        Enviar ticket
+      </button>
+    </form>
+  `;
+
+  document.querySelector('#backToSupport')?.addEventListener('click', () => {
+    showSupportCenter();
+  });
+
+  document.querySelector('#createSupportTicketForm')?.addEventListener('submit', async event => {
+    event.preventDefault();
+
+    const subject = document.querySelector('#supportSubject')?.value.trim();
+    const description = document.querySelector('#supportDescription')?.value.trim();
+    const submitButton = document.querySelector('#submitSupportTicket');
+
+    if (!subject || !description) {
+      alert('Completa todos los campos.');
+      return;
+    }
+
+    if (!activeUser) {
+      alert('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+      return;
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = 'Enviando...';
+
+    try {
+      await createSupportTicket(category, subject, description);
+      alert('Tu ticket se ha enviado correctamente.');
+      showSupportCenter();
+    } catch (error) {
+      console.error('Error creando el ticket:', error);
+      alert('No se ha podido enviar el ticket. Comprueba tu conexión e inténtalo de nuevo.');
+      submitButton.disabled = false;
+      submitButton.textContent = 'Enviar ticket';
+    }
+  });
+}
+
+// ======================================================
+// CREAR TICKET EN FIRESTORE
+// ======================================================
+
+async function createSupportTicket(category, subject, description) {
+  if (!activeUser) throw new Error('No hay ningún usuario conectado.');
+
+  const ticketsRef = collection(dbInstance, 'supportTickets');
+
+  const ticketData = {
+    ownerUid: activeUser.uid,
+    category,
+    subject,
+    description,
+    status: 'open',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  };
+
+  const ticketRef = await addDoc(ticketsRef, ticketData);
+
+  // Guardamos también el primer mensaje en la conversación.
+  await addDoc(
+    collection(dbInstance, 'supportTickets', ticketRef.id, 'messages'),
+    {
+      senderUid: activeUser.uid,
+      text: description,
+      createdAt: serverTimestamp()
     }
   );
+
+  return ticketRef.id;
 }
 
-function renderUserTickets() {
-  const container = $('#mySupportTickets');
-  if (!container) return;
+// ======================================================
+// LISTA DE TICKETS DEL USUARIO
+// ======================================================
 
-  if (!userTickets.length) {
-    container.innerHTML =
-      '<p class="support-empty">Todavía no has creado ningún ticket.</p>';
-    return;
-  }
+function loadMyTickets() {
+  if (!activeUser) return;
 
-  container.innerHTML = userTickets.map(ticket => `
-    <article
-      class="support-ticket"
-      data-ticket-id="${escapeHTML(ticket.id)}"
-      tabindex="0"
-      role="button"
-    >
-      <div class="support-header">
-        <strong>${escapeHTML(ticket.subject)}</strong>
-        <span class="${statusClass(ticket.status)}">
-          ${escapeHTML(statusLabel(ticket.status))}
-        </span>
-      </div>
+  stopUserTicketsListener();
 
-      <small>
-        ${ticket.category === 'report' ? 'Informe' : 'Ayuda'}
-        · ${escapeHTML(formatDate(ticket.createdAt))}
-      </small>
-    </article>
-  `).join('');
+  const ticketsRef = collection(dbInstance, 'supportTickets');
+  const ticketsQuery = query(
+    ticketsRef,
+    where('ownerUid', '==', activeUser.uid)
+  );
 
-  container.querySelectorAll('[data-ticket-id]').forEach(ticket => {
-    const open = () => openTicket(ticket.dataset.ticketId, false);
+  userTicketsUnsubscribe = onSnapshot(ticketsQuery, snapshot => {
+    const container = document.querySelector('#mySupportTickets');
+    if (!container) return;
 
-    ticket.addEventListener('click', open);
-    ticket.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        open();
-      }
+    if (snapshot.empty) {
+      container.innerHTML = `
+        <p class="support-empty">Todavía no has creado ningún ticket.</p>
+      `;
+      return;
+    }
+
+    const tickets = snapshot.docs
+      .map(ticketDoc => ({
+        id: ticketDoc.id,
+        ...ticketDoc.data()
+      }))
+      .sort((a, b) => {
+        const dateA = a.createdAt?.toMillis?.() || 0;
+        const dateB = b.createdAt?.toMillis?.() || 0;
+        return dateB - dateA;
+      });
+
+    container.innerHTML = tickets.map(ticket => `
+      <article class="support-ticket-card">
+        <h3>${escapeHTML(ticket.subject)}</h3>
+
+        <div class="support-ticket-meta">
+          <span>${categoryLabel(ticket.category)}</span>
+          <span>${formatDate(ticket.createdAt)}</span>
+          <span class="support-status">${statusLabel(ticket.status)}</span>
+        </div>
+
+        <button
+          class="support-button"
+          type="button"
+          data-open-user-ticket="${escapeHTML(ticket.id)}"
+        >
+          Abrir conversación
+        </button>
+      </article>
+    `).join('');
+
+    container.querySelectorAll('[data-open-user-ticket]').forEach(button => {
+      button.addEventListener('click', () => {
+        openTicket(button.dataset.openUserTicket, false);
+      });
     });
+  }, error => {
+    console.error('Error cargando los tickets del usuario:', error);
+    const container = document.querySelector('#mySupportTickets');
+    if (container) {
+      container.innerHTML = '<p>No se han podido cargar tus tickets.</p>';
+    }
   });
 }
 
-async function openTicket(ticketId, staffMode) {
-  if (!ticketId) return;
+// ======================================================
+// ABRIR TICKET
+// ======================================================
+
+async function openTicket(ticketId, staffMode = false) {
+  if (!activeUser) return;
+
+  stopMessagesListener();
 
   try {
-    const ticketSnapshot = await getDocs(
-      query(
-        collection(dbInstance, 'supportTickets'),
-        where('__name__', '==', ticketId)
-      )
+    const ticketSnapshot = await getDoc(
+      doc(dbInstance, 'supportTickets', ticketId)
     );
 
-    if (ticketSnapshot.empty) {
+    if (!ticketSnapshot.exists()) {
       alert('No se ha encontrado el ticket.');
       return;
     }
 
     const ticket = {
-      id: ticketSnapshot.docs[0].id,
-      ...ticketSnapshot.docs[0].data()
+      id: ticketSnapshot.id,
+      ...ticketSnapshot.data()
     };
 
-    if (!staffMode && ticket.ownerUid !== getUid()) {
-      alert('No tienes permiso para consultar este ticket.');
+    if (!staffMode && ticket.ownerUid !== activeUser.uid) {
+      alert('No tienes permiso para acceder a este ticket.');
       return;
     }
 
-    if (staffMode && !canModerate()) {
-      alert('No tienes permisos para consultar este ticket.');
+    if (staffMode && !isSupportStaff(activeUser)) {
+      alert('No tienes permiso para gestionar este ticket.');
       return;
     }
 
-    activeTicketId = ticketId;
+    currentTicketId = ticketId;
+    currentTicket = ticket;
+    currentView = staffMode ? 'staff-ticket' : 'user-ticket';
 
-    const page = staffMode
-      ? $('#staffTicketConversation')
-      : $('#supportConversation');
-
-    if (!page) return;
-
-    if (!staffMode) {
-      $('#supportHome').hidden = true;
-      $('#supportCreate').hidden = true;
-      $('#supportConversation').hidden = false;
-    }
-
-    const header = staffMode
-      ? $('#staffTicketHeader')
-      : $('#supportConversationHeader');
-
-    header.innerHTML = `
-      <h3>${escapeHTML(ticket.subject)}</h3>
-      <p>
-        ${ticket.category === 'report' ? 'Informe' : 'Ayuda'}
-        · ${escapeHTML(formatDate(ticket.createdAt))}
-      </p>
-      <p>${escapeHTML(ticket.description)}</p>
-      <span class="${statusClass(ticket.status)}">
-        ${escapeHTML(statusLabel(ticket.status))}
-      </span>
-    `;
-
-    if (staffMode) {
-      const statusSelect = $('#staffTicketStatus');
-      if (statusSelect) statusSelect.value = ticket.status || 'open';
-
-      const owner = $('#staffTicketOwner');
-      if (owner) owner.textContent = ticket.ownerUid;
-    }
-
-    listenToMessages(ticketId, staffMode);
+    showSupportPage();
+    renderTicketConversation(ticket, staffMode);
+    listenToTicketMessages(ticketId, staffMode);
 
   } catch (error) {
-    console.error('Support: error abriendo ticket:', error);
+    console.error('Error abriendo el ticket:', error);
     alert('No se ha podido abrir el ticket.');
   }
 }
 
-function listenToMessages(ticketId, staffMode) {
-  stopListener(messagesUnsubscribe);
+// ======================================================
+// VISTA DE CONVERSACIÓN
+// ======================================================
 
-  const container = staffMode
-    ? $('#staffTicketMessages')
-    : $('#supportMessages');
+function renderTicketConversation(ticket, staffMode) {
+  const content = document.querySelector('#supportPageContent');
+  if (!content) return;
 
-  if (!container) return;
+  content.innerHTML = `
+    <button class="support-button secondary" id="backFromTicket" type="button">
+      ← Volver
+    </button>
 
-  container.innerHTML =
-    '<p class="support-empty">Cargando conversación...</p>';
+    <div class="support-header">
+      <h2>${escapeHTML(ticket.subject)}</h2>
 
-  const messagesQuery = query(
-    collection(
-      dbInstance,
-      'supportTickets',
-      ticketId,
-      'messages'
-    ),
-    orderBy('createdAt', 'asc')
-  );
+      <div class="support-ticket-meta">
+        <span>ID: ${escapeHTML(ticket.id)}</span>
+        <span>${categoryLabel(ticket.category)}</span>
+        <span>${formatDate(ticket.createdAt)}</span>
+        <span class="support-status">${statusLabel(ticket.status)}</span>
+      </div>
+    </div>
 
-  messagesUnsubscribe = onSnapshot(
-    messagesQuery,
-    snapshot => {
-      if (activeTicketId !== ticketId) return;
+    <h3>Descripción inicial</h3>
+    <div class="support-ticket-description">${escapeHTML(ticket.description)}</div>
 
-      if (snapshot.empty) {
-        container.innerHTML =
-          '<p class="support-empty">Todavía no hay respuestas.</p>';
-        return;
-      }
+    ${staffMode ? `
+      <div class="support-toolbar">
+        <label for="supportTicketStatus">Estado del ticket</label>
+        <select id="supportTicketStatus" class="support-status-select">
+          <option value="open" ${ticket.status === 'open' ? 'selected' : ''}>Abierto</option>
+          <option value="in_progress" ${ticket.status === 'in_progress' ? 'selected' : ''}>En proceso</option>
+          <option value="resolved" ${ticket.status === 'resolved' ? 'selected' : ''}>Resuelto</option>
+          <option value="closed" ${ticket.status === 'closed' ? 'selected' : ''}>Cerrado</option>
+        </select>
+      </div>
+    ` : ''}
 
-      container.innerHTML = snapshot.docs.map(item => {
-        const message = item.data();
-        const own = message.senderUid === getUid();
+    <h3>Conversación</h3>
+    <div class="support-conversation" id="supportMessages">
+      <p class="support-empty">Cargando mensajes...</p>
+    </div>
 
-        return `
-          <article class="support-message ${own ? 'own' : ''}">
-            ${escapeHTML(message.text)}
-            <small>
-              ${own ? 'Tú' : 'Equipo de soporte'}
-              · ${escapeHTML(formatDate(message.createdAt))}
-            </small>
-          </article>
-        `;
-      }).join('');
+    <form class="support-reply-form" id="supportReplyForm">
+      <textarea
+        id="supportReplyText"
+        maxlength="4000"
+        required
+        placeholder="Escribe tu respuesta..."
+      ></textarea>
 
-      container.scrollTop = container.scrollHeight;
-    },
-    error => {
-      console.error('Support: error escuchando mensajes:', error);
+      <button class="support-button" id="sendSupportReply" type="submit">
+        Enviar respuesta
+      </button>
+    </form>
+  `;
 
-      container.innerHTML =
-        '<p class="support-error">No se ha podido cargar la conversación.</p>';
+  document.querySelector('#backFromTicket')?.addEventListener('click', () => {
+    if (staffMode) {
+      showStaffSupportPanel();
+    } else {
+      showSupportCenter();
     }
-  );
+  });
+
+  if (staffMode) {
+    document.querySelector('#supportTicketStatus')?.addEventListener('change', async event => {
+      await changeTicketStatus(ticket.id, event.target.value);
+    });
+  }
+
+  document.querySelector('#supportReplyForm')?.addEventListener('submit', async event => {
+    event.preventDefault();
+
+    const text = document.querySelector('#supportReplyText')?.value.trim();
+    const button = document.querySelector('#sendSupportReply');
+
+    if (!text) return;
+
+    button.disabled = true;
+    button.textContent = 'Enviando...';
+
+    try {
+      await sendTicketMessage(ticket.id, text);
+      document.querySelector('#supportReplyText').value = '';
+    } catch (error) {
+      console.error('Error enviando mensaje:', error);
+      alert('No se ha podido enviar el mensaje.');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Enviar respuesta';
+    }
+  });
 }
 
-async function sendMessage(ticketId, text) {
-  const cleanText = text.trim();
+// ======================================================
+// MENSAJES EN TIEMPO REAL
+// ======================================================
 
-  if (!cleanText || cleanText.length > 4000) {
-    throw new Error('El mensaje debe tener entre 1 y 4000 caracteres.');
+function listenToTicketMessages(ticketId, staffMode) {
+  stopMessagesListener();
+
+  const messagesRef = collection(
+    dbInstance,
+    'supportTickets',
+    ticketId,
+    'messages'
+  );
+
+  messagesUnsubscribe = onSnapshot(messagesRef, snapshot => {
+    const container = document.querySelector('#supportMessages');
+    if (!container) return;
+
+    if (snapshot.empty) {
+      container.innerHTML = '<p class="support-empty">Todavía no hay respuestas.</p>';
+      return;
+    }
+
+    const messages = snapshot.docs
+      .map(messageDoc => ({
+        id: messageDoc.id,
+        ...messageDoc.data()
+      }))
+      .sort((a, b) => {
+        const dateA = a.createdAt?.toMillis?.() || 0;
+        const dateB = b.createdAt?.toMillis?.() || 0;
+        return dateA - dateB;
+      });
+
+    container.innerHTML = messages.map(message => {
+      const isOwn = message.senderUid === activeUser?.uid;
+
+      return `
+        <div class="support-message ${isOwn ? 'own' : ''} ${!isOwn && staffMode ? 'staff' : ''}">
+          <small>
+            ${isOwn ? 'Tú' : 'Equipo de soporte'}
+            · ${formatDate(message.createdAt)}
+          </small>
+          <div>${escapeHTML(message.text)}</div>
+        </div>
+      `;
+    }).join('');
+
+    container.scrollTop = container.scrollHeight;
+  }, error => {
+    console.error('Error escuchando mensajes:', error);
+    const container = document.querySelector('#supportMessages');
+    if (container) {
+      container.innerHTML = '<p>No se han podido cargar los mensajes.</p>';
+    }
+  });
+}
+
+// ======================================================
+// ENVIAR RESPUESTA
+// ======================================================
+
+async function sendTicketMessage(ticketId, text) {
+  if (!activeUser) throw new Error('No hay ningún usuario conectado.');
+
+  const ticketRef = doc(dbInstance, 'supportTickets', ticketId);
+  const ticketSnapshot = await getDoc(ticketRef);
+
+  if (!ticketSnapshot.exists()) {
+    throw new Error('El ticket no existe.');
+  }
+
+  const ticket = ticketSnapshot.data();
+
+  if (
+    ticket.ownerUid !== activeUser.uid &&
+    !isSupportStaff(activeUser)
+  ) {
+    throw new Error('No tienes permiso para responder a este ticket.');
   }
 
   await addDoc(
-    collection(
-      dbInstance,
-      'supportTickets',
-      ticketId,
-      'messages'
-    ),
+    collection(dbInstance, 'supportTickets', ticketId, 'messages'),
     {
-      senderUid: getUid(),
-      text: cleanText,
+      senderUid: activeUser.uid,
+      text,
       createdAt: serverTimestamp()
     }
   );
 
-  // Actualizar la fecha del ticket para ordenar la bandeja.
-  // Las Firestore Rules deben permitir al propietario y al
-  // personal autorizado actualizar únicamente updatedAt.
-  await updateDoc(
-    doc(dbInstance, 'supportTickets', ticketId),
-    {
-      updatedAt: serverTimestamp()
-    }
-  );
-}
-
-async function sendUserReply(event) {
-  event.preventDefault();
-
-  if (!activeTicketId) return;
-
-  const textarea = $('#supportReplyText');
-  const error = $('#supportReplyError');
-  const button = event.currentTarget.querySelector('button');
-  const text = textarea.value.trim();
-
-  if (!text) return;
-
-  button.disabled = true;
-  error.hidden = true;
-
-  try {
-    await sendMessage(activeTicketId, text);
-    textarea.value = '';
-
-  } catch (err) {
-    console.error('Support: error enviando respuesta:', err);
-
-    error.textContent =
-      'No se ha podido enviar la respuesta. Comprueba los permisos de Firestore.';
-    error.hidden = false;
-
-  } finally {
-    button.disabled = false;
-  }
-}
-
-// --------------------------------------------------
-// PANEL DE MODERACIÓN
-// --------------------------------------------------
-
-export function installStaffSupportPanel() {
-  if (!canModerate()) return false;
-
-  const staffPage = $('#staffAdminPage');
-
-  if (!staffPage) {
-    console.error('Support: no se encuentra #staffAdminPage.');
-    return false;
-  }
-
-  if ($('#staffSupportTools')) return true;
-
-  const panel = document.createElement('section');
-  panel.id = 'staffSupportTools';
-  panel.className = 'support-staff-section';
-
-  panel.innerHTML = `
-    <hr>
-    <h2>Tickets de soporte</h2>
-    <p>Gestiona las solicitudes e informes de los usuarios.</p>
-
-    <div id="staffSupportTickets">
-      <p class="support-empty">Cargando tickets...</p>
-    </div>
-
-    <div id="staffTicketConversation" hidden>
-      <button
-        type="button"
-        class="support-secondary support-back"
-        id="staffBackTickets"
-      >
-        ← Volver a los tickets
-      </button>
-
-      <div id="staffTicketHeader"></div>
-      <p>
-        <strong>Usuario:</strong>
-        <span id="staffTicketOwner"></span>
-      </p>
-
-      <label for="staffTicketStatus">Estado del ticket</label>
-      <select id="staffTicketStatus">
-        <option value="open">Abierto</option>
-        <option value="in_progress">En proceso</option>
-        <option value="resolved">Resuelto</option>
-        <option value="closed">Cerrado</option>
-      </select>
-
-      <button type="button" class="support-primary" id="staffSaveStatus">
-        Guardar estado
-      </button>
-
-      <h3>Conversación</h3>
-      <div id="staffTicketMessages" class="support-conversation"></div>
-
-      <form id="staffReplyForm" class="support-reply">
-        <textarea
-          id="staffReplyText"
-          maxlength="4000"
-          required
-          placeholder="Escribe una respuesta para el usuario..."
-        ></textarea>
-
-        <p id="staffReplyError" class="support-error" hidden></p>
-
-        <button type="submit" class="support-primary">
-          Responder al usuario
-        </button>
-      </form>
-    </div>
-  `;
-
-  staffPage.appendChild(panel);
-
-  $('#staffBackTickets', panel)?.addEventListener('click', () => {
-    $('#staffTicketConversation').hidden = true;
-    $('#staffSupportTickets').hidden = false;
-
-    stopListener(messagesUnsubscribe);
-    messagesUnsubscribe = null;
-    activeTicketId = null;
-  });
-
-  $('#staffSaveStatus', panel)?.addEventListener('click', saveTicketStatus);
-  $('#staffReplyForm', panel)?.addEventListener('submit', sendStaffReply);
-
-  loadStaffTickets();
-
-  return true;
-}
-
-function loadStaffTickets() {
-  if (!canModerate()) return;
-
-  stopListener(staffTicketsUnsubscribe);
-
-  const container = $('#staffSupportTickets');
-  if (!container) return;
-
-  container.innerHTML =
-    '<p class="support-empty">Cargando tickets...</p>';
-
-  const ticketsQuery = query(
-    collection(dbInstance, 'supportTickets'),
-    orderBy('createdAt', 'desc')
-  );
-
-  staffTicketsUnsubscribe = onSnapshot(
-    ticketsQuery,
-    snapshot => {
-      staffTickets = snapshot.docs.map(item => ({
-        id: item.id,
-        ...item.data()
-      }));
-
-      renderStaffTickets();
-    },
-    error => {
-      console.error('Support: error cargando bandeja:', error);
-
-      container.innerHTML =
-        '<p class="support-error">No se han podido cargar los tickets. Comprueba los permisos de Firestore.</p>';
-    }
-  );
-}
-
-function renderStaffTickets() {
-  const container = $('#staffSupportTickets');
-  if (!container) return;
-
-  if (!staffTickets.length) {
-    container.innerHTML =
-      '<p class="support-empty">No hay tickets registrados.</p>';
-    return;
-  }
-
-  container.innerHTML = staffTickets.map(ticket => `
-    <article class="support-ticket support-staff-ticket">
-      <div>
-        <h4>${escapeHTML(ticket.subject)}</h4>
-        <p>
-          ${ticket.category === 'report' ? 'Informe' : 'Ayuda'}
-          · ${escapeHTML(formatDate(ticket.createdAt))}
-        </p>
-        <small>Usuario: ${escapeHTML(ticket.ownerUid)}</small>
-        <br>
-        <span class="${statusClass(ticket.status)}">
-          ${escapeHTML(statusLabel(ticket.status))}
-        </span>
-      </div>
-
-      <button
-        type="button"
-        class="support-primary"
-        data-open-staff-ticket="${escapeHTML(ticket.id)}"
-      >
-        Abrir
-      </button>
-    </article>
-  `).join('');
-
-  container.querySelectorAll('[data-open-staff-ticket]').forEach(button => {
-    button.addEventListener('click', () => {
-      openStaffTicket(button.dataset.openStaffTicket);
-    });
+  await updateDoc(ticketRef, {
+    updatedAt: serverTimestamp()
   });
 }
 
-async function openStaffTicket(ticketId) {
-  $('#staffSupportTickets').hidden = true;
-  $('#staffTicketConversation').hidden = false;
+// ======================================================
+// CAMBIAR ESTADO
+// ======================================================
 
-  await openTicket(ticketId, true);
-}
-
-async function saveTicketStatus() {
-  if (!canModerate() || !activeTicketId) return;
-
-  const status = $('#staffTicketStatus').value;
-
-  if (!['open', 'in_progress', 'resolved', 'closed'].includes(status)) {
-    alert('Estado no válido.');
+async function changeTicketStatus(ticketId, status) {
+  if (!isSupportStaff(activeUser)) {
+    alert('No tienes permiso para cambiar el estado.');
     return;
   }
+
+  const allowedStatuses = ['open', 'in_progress', 'resolved', 'closed'];
+
+  if (!allowedStatuses.includes(status)) return;
 
   try {
     await updateDoc(
-      doc(dbInstance, 'supportTickets', activeTicketId),
+      doc(dbInstance, 'supportTickets', ticketId),
       {
         status,
         updatedAt: serverTimestamp()
       }
     );
 
-    alert('Estado actualizado correctamente.');
-
+    if (currentTicket && currentTicket.id === ticketId) {
+      currentTicket.status = status;
+    }
   } catch (error) {
-    console.error('Support: error actualizando estado:', error);
-
-    alert(
-      'No se ha podido actualizar el estado. Comprueba los permisos de Firestore.'
-    );
+    console.error('Error cambiando el estado:', error);
+    alert('No se ha podido cambiar el estado del ticket.');
   }
 }
 
-async function sendStaffReply(event) {
-  event.preventDefault();
+// ======================================================
+// PANEL DE MODERACIÓN: TICKETS DE SOPORTE
+// ======================================================
 
-  if (!canModerate() || !activeTicketId) return;
+function installStaffSupportPanel() {
+  if (!isSupportStaff(activeUser)) return;
 
-  const textarea = $('#staffReplyText');
-  const error = $('#staffReplyError');
-  const button = event.currentTarget.querySelector('button');
+  const adminPage = document.querySelector('#staffAdminPage');
+  if (!adminPage) return;
 
-  const text = textarea.value.trim();
-  if (!text) return;
+  if (document.querySelector('#staffSupportTicketsButton')) return;
 
-  button.disabled = true;
-  error.hidden = true;
+  const button = document.createElement('button');
+  button.id = 'staffSupportTicketsButton';
+  button.type = 'button';
+  button.className = 'support-button';
+  button.textContent = 'Tickets de soporte';
 
-  try {
-    await sendMessage(activeTicketId, text);
-    textarea.value = '';
+  button.addEventListener('click', () => {
+    showStaffSupportPanel();
+  });
 
-  } catch (err) {
-    console.error('Support: error enviando respuesta:', err);
-
-    error.textContent =
-      'No se ha podido enviar la respuesta. Comprueba los permisos de Firestore.';
-    error.hidden = false;
-
-  } finally {
-    button.disabled = false;
-  }
+  const panel = adminPage.querySelector('#moderationTools') || adminPage;
+  panel.appendChild(button);
 }
 
-// --------------------------------------------------
-// INICIALIZACIÓN Y CIERRE
-// --------------------------------------------------
+function showStaffSupportPanel() {
+  if (!isSupportStaff(activeUser)) {
+    alert('No tienes permiso para acceder a esta sección.');
+    return;
+  }
 
-export async function initSupport(database, user) {
+  currentView = 'staff-list';
+  currentTicketId = null;
+  currentTicket = null;
+
+  stopMessagesListener();
+
+  showSupportPage();
+
+  const content = document.querySelector('#supportPageContent');
+  if (!content) return;
+
+  content.innerHTML = `
+    <button class="support-button secondary" id="backToModeration" type="button">
+      ← Volver a moderación
+    </button>
+
+    <div class="support-header">
+      <h2>Tickets de soporte</h2>
+      <p>Gestiona las consultas y denuncias enviadas por los usuarios.</p>
+    </div>
+
+    <div class="support-toolbar">
+      <button class="support-button secondary" id="refreshStaffTickets" type="button">
+        Actualizar tickets
+      </button>
+    </div>
+
+    <div id="staffSupportTicketsList">
+      <p class="support-empty">Cargando tickets...</p>
+    </div>
+  `;
+
+  document.querySelector('#backToModeration')?.addEventListener('click', () => {
+    const adminPage = document.querySelector('#staffAdminPage');
+    if (adminPage) adminPage.style.display = 'block';
+
+    const supportPage = document.querySelector('#supportCenterPage');
+    if (supportPage) supportPage.style.display = 'none';
+  });
+
+  document.querySelector('#refreshStaffTickets')?.addEventListener('click', () => {
+    loadStaffTickets();
+  });
+
+  loadStaffTickets();
+}
+
+// ======================================================
+// CARGAR TODOS LOS TICKETS PARA MODERACIÓN
+// ======================================================
+
+function loadStaffTickets() {
+  if (!isSupportStaff(activeUser)) return;
+
+  stopStaffTicketsListener();
+
+  const ticketsRef = collection(dbInstance, 'supportTickets');
+
+  staffTicketsUnsubscribe = onSnapshot(ticketsRef, snapshot => {
+    const container = document.querySelector('#staffSupportTicketsList');
+    if (!container) return;
+
+    if (snapshot.empty) {
+      container.innerHTML = '<p class="support-empty">No hay tickets todavía.</p>';
+      return;
+    }
+
+    const tickets = snapshot.docs
+      .map(ticketDoc => ({
+        id: ticketDoc.id,
+        ...ticketDoc.data()
+      }))
+      .sort((a, b) => {
+        const dateA = a.updatedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0;
+        const dateB = b.updatedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0;
+        return dateB - dateA;
+      });
+
+    container.innerHTML = tickets.map(ticket => `
+      <article class="support-ticket-card">
+        <h3>${escapeHTML(ticket.subject)}</h3>
+
+        <div class="support-ticket-meta">
+          <span>${categoryLabel(ticket.category)}</span>
+          <span>ID: ${escapeHTML(ticket.id)}</span>
+          <span>Usuario: ${escapeHTML(ticket.ownerUid)}</span>
+          <span>${formatDate(ticket.createdAt)}</span>
+          <span class="support-status">${statusLabel(ticket.status)}</span>
+        </div>
+
+        <p>${escapeHTML(ticket.description)}</p>
+
+        <button
+          class="support-button"
+          type="button"
+          data-open-staff-ticket="${escapeHTML(ticket.id)}"
+        >
+          Gestionar ticket
+        </button>
+      </article>
+    `).join('');
+
+    container.querySelectorAll('[data-open-staff-ticket]').forEach(button => {
+      button.addEventListener('click', () => {
+        openTicket(button.dataset.openStaffTicket, true);
+      });
+    });
+  }, error => {
+    console.error('Error cargando tickets para moderación:', error);
+    const container = document.querySelector('#staffSupportTicketsList');
+    if (container) {
+      container.innerHTML = '<p>No se han podido cargar los tickets.</p>';
+    }
+  });
+}
+
+// ======================================================
+// INICIALIZACIÓN Y ACTUALIZACIÓN DEL USUARIO
+// ======================================================
+
+export function initSupport(database, user) {
   dbInstance = database || db;
   activeUser = user || null;
-  isStaff = canModerate(activeUser);
 
-  if (!activeUser || !getUid(activeUser)) {
-    return false;
-  }
-
-  installStyles();
-
-  const installed = installUserPage();
-  if (!installed) return false;
-
-  if (isStaff) {
-    installStaffSupportPanel();
-  }
-
-  supportInitialized = true;
-
-  loadUserTickets();
-
-  return true;
+  installSupportStyles();
+  installSupportButton();
+  installStaffSupportPanel();
 }
 
 export function updateSupportUser(user) {
   activeUser = user || null;
-  isStaff = canModerate(activeUser);
 
   if (!activeUser) {
-    stopListener(userTicketsUnsubscribe);
-    stopListener(staffTicketsUnsubscribe);
-    stopListener(messagesUnsubscribe);
-
-    userTicketsUnsubscribe = null;
-    staffTicketsUnsubscribe = null;
-    messagesUnsubscribe = null;
-
-    userTickets = [];
-    staffTickets = [];
-    activeTicketId = null;
-    supportInitialized = false;
-
+    destroySupport();
     return;
   }
 
-  if (supportInitialized) {
-    loadUserTickets();
-
-    if (isStaff) {
-      installStaffSupportPanel();
-      loadStaffTickets();
-    }
-  }
+  installSupportButton();
+  installStaffSupportPanel();
 }
 
 export function destroySupport() {
-  stopListener(userTicketsUnsubscribe);
-  stopListener(staffTicketsUnsubscribe);
-  stopListener(messagesUnsubscribe);
+  stopUserTicketsListener();
+  stopStaffTicketsListener();
+  stopMessagesListener();
 
-  userTicketsUnsubscribe = null;
-  staffTicketsUnsubscribe = null;
-  messagesUnsubscribe = null;
+  activeUser = null;
+  currentTicketId = null;
+  currentTicket = null;
+  currentView = '';
 
-  activeTicketId = null;
-  userTickets = [];
-  staffTickets = [];
-  supportInitialized = false;
+  const supportPage = document.querySelector('#supportCenterPage');
+  if (supportPage) supportPage.style.display = 'none';
 }
