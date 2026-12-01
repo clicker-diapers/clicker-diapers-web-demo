@@ -454,6 +454,7 @@ $('#registerForm')?.addEventListener('submit', async event => {
   $('#registerNotice'),
   `Fallo en: ${stage}. ${firebaseErrorMessage(error)}`
 );
+);
   }
 });
 
