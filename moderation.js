@@ -11,654 +11,497 @@ import {
   serverTimestamp
 } from './firebase.js';
 
-// ==================================================
-// CLICKER DIAPERS — SISTEMA DE MODERACIÓN
-// ==================================================
-
 const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ';
 
 let dbInstance = db;
 let activeUser = null;
 let profiles = [];
 let bans = [];
+let moderationLogs = [];
 let moderationInitialized = false;
 
-const $ = selector => document.querySelector(selector);
+const $ = (selector, root = document) => root.querySelector(selector);
 
-// ==================================================
-// UTILIDADES
-// ==================================================
-
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, char => ({
+function escapeHTML(value = '') {
+  return String(value).replace(/[&<>"']/g, char => ({
     '&': '&amp;',
     '<': '&lt;',
     '>': '&gt;',
     '"': '&quot;',
-    "'": '&#39;'
-  }[char]));
+    "'": '&#039;'
+  })[char]);
 }
 
-function isModerator(user) {
+function getUserId(user) {
+  return user?.uid || user?.id || null;
+}
+
+function isModerator(user = activeUser) {
   if (!user) return false;
 
-  if (user.id === ADMIN_UID) return true;
+  const uid = getUserId(user);
 
-  return user.role === 'staff' &&
-    ['moderator', 'support'].includes(user.companyRole);
-}
+  if (uid === ADMIN_UID) return true;
 
-function showNotice(message, success = false) {
-  const notice = $('#moderationNotice');
-  if (!notice) return;
-
-  notice.textContent = message;
-  notice.className = 'notice show' + (success ? ' ok' : '');
-}
-
-function formatDate(value) {
-  if (!value) return 'No disponible';
-
-  const date = value.toDate
-    ? value.toDate()
-    : new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return 'No disponible';
-  }
-
-  return date.toLocaleString('es-ES');
-}
-
-function isBanActive(ban) {
-  if (!ban || ban.active !== true) return false;
-
-  if (ban.type === 'permanent') return true;
-
-  if (ban.type !== 'temporary' || !ban.expiresAt) {
-    return false;
-  }
-
-  const expiration = ban.expiresAt.toDate
-    ? ban.expiresAt.toDate()
-    : new Date(ban.expiresAt);
-
-  return expiration.getTime() > Date.now();
-}
-
-function getBanStatus(ban) {
-  if (!ban) return 'Activo';
-
-  if (isBanActive(ban)) {
-    return ban.type === 'permanent'
-      ? 'Baneo permanente'
-      : 'Baneo temporal';
-  }
-
-  if (ban.active === true) return 'Baneo expirado';
-
-  return 'Baneo retirado';
-}
-
-// ==================================================
-// INSTALAR PANEL
-// ==================================================
-
-function installModerationPanel() {
-  if ($('#moderationTools')) return;
-
-  const container = document.createElement('div');
-  container.id = 'moderationTools';
-
-  container.innerHTML = `
-    <div class="admin-login" style="margin-top:20px">
-      <h2>Gestión de baneos</h2>
-      <p>Consulta, aplica y retira sanciones a los usuarios.</p>
-
-      <div id="moderationNotice" class="notice" role="status"></div>
-
-      <div style="display:grid;gap:12px;margin:16px 0">
-        <label>
-          Buscar usuario
-          <input
-            id="moderationSearch"
-            type="search"
-            placeholder="Nombre o UID"
-          >
-        </label>
-      </div>
-
-      <div style="overflow-x:auto">
-        <table class="admin-table" style="width:100%;border-collapse:collapse">
-          <thead>
-            <tr>
-              <th>Usuario</th>
-              <th>Estado</th>
-              <th>Motivo</th>
-              <th>Expiración</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody id="moderationTableBody">
-            <tr><td colspan="5">Cargando usuarios…</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div style="margin-top:24px">
-        <h2>Historial de moderación</h2>
-        <div style="overflow-x:auto">
-          <table class="admin-table" style="width:100%;border-collapse:collapse">
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Usuario afectado</th>
-                <th>Acción</th>
-                <th>Responsable</th>
-                <th>Motivo</th>
-              </tr>
-            </thead>
-            <tbody id="moderationHistoryBody">
-              <tr><td colspan="5">Cargando historial…</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const panel = $('#staffAdminPage');
-
-  if (!panel) {
-    console.error('No se encuentra el Panel de administración.');
-    return;
-  }
-
-  panel.appendChild(container);
-
-  $('#moderationSearch').addEventListener(
-    'input',
-    renderModerationUsers
+  return (
+    user.role === 'staff' &&
+    ['moderator', 'support'].includes(user.companyRole)
   );
 }
 
-// ==================================================
-// CARGAR DATOS
-// ==================================================
+function getStaffPage() {
+  return $('#staffAdminPage');
+}
 
-export async function loadModerationData() {
-  if (!isModerator(activeUser)) {
-    showNotice('No tienes permisos para acceder a la moderación.');
+function installModerationPanel() {
+  const page = getStaffPage();
+
+  if (!page) {
+    console.error(
+      'No se encuentra #staffAdminPage. Debe crearse antes de inicializar moderation.js.'
+    );
+    return false;
+  }
+
+  if ($('#moderationTools', page)) return true;
+
+  const panel = document.createElement('section');
+  panel.id = 'moderationTools';
+
+  panel.innerHTML = `
+    <div class="moderation-header">
+      <h2>Panel de moderación</h2>
+      <p>Gestión de usuarios, sanciones e historial.</p>
+      <button type="button" id="moderationRefresh">
+        Actualizar datos
+      </button>
+    </div>
+
+    <div class="moderation-stats" id="moderationStats">
+      Cargando estadísticas...
+    </div>
+
+    <h3>Usuarios</h3>
+    <div class="moderation-table-wrapper">
+      <table class="moderation-table">
+        <thead>
+          <tr>
+            <th>Usuario</th>
+            <th>Correo</th>
+            <th>Rol</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="moderationUsers">
+          <tr><td colspan="5">Cargando usuarios...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Historial de moderación</h3>
+    <div class="moderation-table-wrapper">
+      <table class="moderation-table">
+        <thead>
+          <tr>
+            <th>Acción</th>
+            <th>Usuario afectado</th>
+            <th>Moderador</th>
+            <th>Motivo</th>
+            <th>Fecha</th>
+          </tr>
+        </thead>
+        <tbody id="moderationHistory">
+          <tr><td colspan="5">Cargando historial...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  page.appendChild(panel);
+
+  $('#moderationRefresh', panel)?.addEventListener('click', () => {
+    loadModerationData();
+  });
+
+  $('#moderationUsers', panel)?.addEventListener('click', event => {
+    const button = event.target.closest('button[data-action]');
+    if (!button) return;
+
+    const uid = button.dataset.uid;
+    const action = button.dataset.action;
+
+    if (action === 'ban') {
+      banUser(uid);
+    } else if (action === 'unban') {
+      unbanUser(uid);
+    }
+  });
+
+  return true;
+}
+
+async function loadModerationData() {
+  if (!isModerator()) {
+    console.warn('Acceso denegado al panel de moderación.');
     return;
   }
 
-  try {
-    showNotice('Cargando información…');
+  const usersContainer = $('#moderationUsers');
+  const historyContainer = $('#moderationHistory');
 
-    const [profileSnapshot, banSnapshot, historySnapshot] =
+  if (usersContainer) {
+    usersContainer.innerHTML =
+      '<tr><td colspan="5">Cargando usuarios...</td></tr>';
+  }
+
+  try {
+    const [profilesSnapshot, bansSnapshot, logsSnapshot] =
       await Promise.all([
         getDocs(collection(dbInstance, 'publicProfiles')),
         getDocs(collection(dbInstance, 'bans')),
         getDocs(collection(dbInstance, 'moderationLogs'))
       ]);
 
-    profiles = profileSnapshot.docs.map(item => ({
+    profiles = profilesSnapshot.docs.map(item => ({
       id: item.id,
       ...item.data()
     }));
 
-    bans = banSnapshot.docs.map(item => ({
+    bans = bansSnapshot.docs.map(item => ({
       id: item.id,
       ...item.data()
     }));
 
-    renderModerationUsers();
-
-    renderModerationHistory(
-      historySnapshot.docs.map(item => ({
+    moderationLogs = logsSnapshot.docs
+      .map(item => ({
         id: item.id,
         ...item.data()
       }))
-    );
+      .sort((a, b) => {
+        const dateA = a.createdAt?.toMillis?.() || 0;
+        const dateB = b.createdAt?.toMillis?.() || 0;
+        return dateB - dateA;
+      });
 
-    showNotice('Información actualizada correctamente.', true);
+    renderModerationStats();
+    renderModerationUsers();
+    renderModerationHistory();
 
   } catch (error) {
-    console.error('Error cargando moderación:', error);
+    console.error('Error cargando los datos de moderación:', error);
 
-    showNotice(
-      'No se pudieron cargar los datos: ' + error.message
-    );
+    if (usersContainer) {
+      usersContainer.innerHTML =
+        '<tr><td colspan="5">No se pudieron cargar los usuarios. Comprueba los permisos de Firestore.</td></tr>';
+    }
+
+    if (historyContainer) {
+      historyContainer.innerHTML =
+        '<tr><td colspan="5">No se pudo cargar el historial.</td></tr>';
+    }
   }
 }
 
-// ==================================================
-// TABLA DE USUARIOS Y BANEOS
-// ==================================================
+function renderModerationStats() {
+  const container = $('#moderationStats');
+  if (!container) return;
+
+  const activeBans = bans.filter(ban => isBanActive(ban)).length;
+
+  container.innerHTML = `
+    <div class="moderation-stat">
+      <strong>${profiles.length}</strong>
+      <span>Usuarios</span>
+    </div>
+    <div class="moderation-stat">
+      <strong>${activeBans}</strong>
+      <span>Baneos activos</span>
+    </div>
+    <div class="moderation-stat">
+      <strong>${moderationLogs.length}</strong>
+      <span>Registros</span>
+    </div>
+  `;
+}
+
+function isBanActive(ban) {
+  if (!ban || !ban.active) return false;
+
+  if (ban.type === 'permanent') return true;
+
+  if (ban.type === 'temporary') {
+    const expiration = ban.expiresAt?.toMillis?.();
+
+    return typeof expiration === 'number' &&
+      expiration > Date.now();
+  }
+
+  return false;
+}
 
 function renderModerationUsers() {
-  const body = $('#moderationTableBody');
-  if (!body) return;
+  const container = $('#moderationUsers');
+  if (!container) return;
 
-  const search = ($('#moderationSearch')?.value || '')
-    .trim()
-    .toLowerCase();
-
-  const filtered = profiles.filter(profile =>
-    String(profile.displayName || '')
-      .toLowerCase()
-      .includes(search) ||
-    String(profile.uid || profile.id)
-      .toLowerCase()
-      .includes(search)
-  );
-
-  if (!filtered.length) {
-    body.innerHTML =
-      '<tr><td colspan="5">No se encontraron usuarios.</td></tr>';
+  if (!profiles.length) {
+    container.innerHTML =
+      '<tr><td colspan="5">No hay usuarios registrados.</td></tr>';
     return;
   }
 
-  body.innerHTML = filtered.map(profile => {
-    const ban = bans.find(item => item.id === profile.id);
-    const active = isBanActive(ban);
-    const status = getBanStatus(ban);
+  container.innerHTML = profiles.map(user => {
+    const uid = user.id;
+    const ban = bans.find(item => item.id === uid);
+    const banned = isBanActive(ban);
 
-    let actionButton = '';
+    const name = escapeHTML(
+      user.displayName || user.name || 'Usuario sin nombre'
+    );
 
-    if (active) {
-      actionButton = `
-        <button
-          type="button"
-          class="secondary moderation-unban"
-          data-user-id="${escapeHtml(profile.id)}"
-        >Desbanear</button>
-      `;
-    } else {
-      actionButton = `
-        <button
-          type="button"
-          class="primary moderation-ban"
-          data-user-id="${escapeHtml(profile.id)}"
-        >Banear</button>
-      `;
-    }
+    const email = escapeHTML(user.email || 'No disponible');
+    const role = escapeHTML(user.role || 'family');
 
     return `
       <tr>
+        <td>${name}</td>
+        <td>${email}</td>
+        <td>${role}</td>
         <td>
-          <strong>${escapeHtml(profile.displayName || 'Usuario')}</strong>
-          <div style="font-size:10px;opacity:.7">
-            ${escapeHtml(profile.id)}
-          </div>
+          <span class="${banned ? 'status-banned' : 'status-active'}">
+            ${banned ? 'Baneado' : 'Activo'}
+          </span>
         </td>
-
-        <td>${escapeHtml(status)}</td>
-
-        <td>${escapeHtml(ban?.reason || '—')}</td>
-
         <td>
-          ${ban?.type === 'permanent'
-            ? 'Permanente'
-            : ban?.expiresAt
-              ? escapeHtml(formatDate(ban.expiresAt))
-              : '—'}
+          ${
+            banned
+              ? `<button type="button"
+                    data-action="unban"
+                    data-uid="${escapeHTML(uid)}">
+                    Desbanear
+                 </button>`
+              : `<button type="button"
+                    data-action="ban"
+                    data-uid="${escapeHTML(uid)}">
+                    Banear
+                 </button>`
+          }
         </td>
-
-        <td>${actionButton}</td>
       </tr>
     `;
   }).join('');
-
-  document.querySelectorAll('.moderation-ban').forEach(button => {
-    button.addEventListener('click', () => {
-      openBanDialog(button.dataset.userId);
-    });
-  });
-
-  document.querySelectorAll('.moderation-unban').forEach(button => {
-    button.addEventListener('click', () => {
-      unbanUser(button.dataset.userId);
-    });
-  });
 }
 
-// ==================================================
-// DIÁLOGO DE BANEO
-// ==================================================
+function renderModerationHistory() {
+  const container = $('#moderationHistory');
+  if (!container) return;
 
-function openBanDialog(userId) {
-  if (!isModerator(activeUser)) return;
-
-  const profile = profiles.find(item => item.id === userId);
-  if (!profile) return;
-
-  if (userId === ADMIN_UID) {
-    showNotice('No puedes banear la cuenta principal de administración.');
+  if (!moderationLogs.length) {
+    container.innerHTML =
+      '<tr><td colspan="5">Todavía no hay acciones registradas.</td></tr>';
     return;
   }
 
-  const reason = prompt(
-    `Motivo del baneo de ${profile.displayName || userId}:`
-  );
+  container.innerHTML = moderationLogs.map(log => {
+    const date = log.createdAt?.toDate?.();
 
-  if (reason === null) return;
+    return `
+      <tr>
+        <td>${escapeHTML(log.action || 'Acción')}</td>
+        <td>${escapeHTML(log.targetUid || 'Desconocido')}</td>
+        <td>${escapeHTML(log.actorUid || 'Desconocido')}</td>
+        <td>${escapeHTML(log.reason || 'Sin motivo')}</td>
+        <td>
+          ${date ? escapeHTML(date.toLocaleString('es-ES')) : 'Sin fecha'}
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
 
-  const cleanReason = reason.trim();
-
-  if (!cleanReason || cleanReason.length > 1000) {
-    showNotice(
-      'El motivo es obligatorio y no puede superar 1000 caracteres.'
-    );
+async function banUser(uid) {
+  if (!isModerator()) {
+    alert('No tienes permisos para realizar esta acción.');
     return;
   }
 
-  const duration = prompt(
-    'Escribe TEMPORAL o PERMANENTE.\n' +
-    'Si eliges temporal, después tendrás que indicar los días.'
+  if (!uid || uid === getUserId(activeUser)) {
+    alert('No puedes banearte a ti mismo.');
+    return;
+  }
+
+  const reason = prompt('Introduce el motivo del baneo:');
+
+  if (!reason || !reason.trim()) return;
+
+  const type = prompt(
+    'Tipo de baneo:\nEscribe "permanent" para permanente o "temporary" para temporal.',
+    'temporary'
   );
 
-  if (duration === null) return;
-
-  const type = duration.trim().toLowerCase();
-
-  if (!['temporal', 'permanente'].includes(type)) {
-    showNotice('Tipo de baneo no válido.');
+  if (!['permanent', 'temporary'].includes(type)) {
+    alert('Tipo de baneo no válido.');
     return;
   }
 
   let expiresAt = null;
 
-  if (type === 'temporal') {
-    const daysText = prompt('¿Cuántos días durará el baneo?');
+  if (type === 'temporary') {
+    const daysInput = prompt('¿Durante cuántos días?', '7');
+    const days = Number(daysInput);
 
-    if (daysText === null) return;
-
-    const days = Number(daysText);
-
-    if (!Number.isInteger(days) || days < 1 || days > 3650) {
-      showNotice(
-        'Indica un número entero de días entre 1 y 3650.'
-      );
+    if (!Number.isFinite(days) || days <= 0) {
+      alert('Duración no válida.');
       return;
     }
 
-    expiresAt = new Date(
-      Date.now() + days * 24 * 60 * 60 * 1000
-    );
+    expiresAt = new Date(Date.now() + days * 86400000);
   }
 
-  banUser(userId, cleanReason, type, expiresAt);
-}
+  const confirmed = confirm(
+    `¿Confirmas el baneo de ${uid}?\nMotivo: ${reason.trim()}`
+  );
 
-// ==================================================
-// APLICAR O REACTIVAR BANEO
-// ==================================================
-
-async function banUser(userId, reason, type, expiresAt) {
-  if (!isModerator(activeUser)) {
-    showNotice('No tienes permiso para banear usuarios.');
-    return;
-  }
-
-  if (userId === ADMIN_UID) {
-    showNotice('No puedes banear la cuenta principal de administración.');
-    return;
-  }
-
-  const existing = bans.find(item => item.id === userId);
-
-  if (existing && isBanActive(existing)) {
-    showNotice('Este usuario ya tiene un baneo activo.');
-    return;
-  }
+  if (!confirmed) return;
 
   try {
-    showNotice('Registrando baneo…');
+    const banRef = doc(dbInstance, 'bans', uid);
 
     const banData = {
-      uid: userId,
-      reason,
-      type: type === 'permanente' ? 'permanent' : 'temporary',
+      uid,
+      reason: reason.trim(),
+      type,
       active: true,
       createdAt: serverTimestamp(),
       expiresAt,
-      bannedBy: activeUser.id
+      bannedBy: getUserId(activeUser)
     };
 
-    // setDoc sin merge sustituye el registro anterior.
-    // Permite reutilizar registros retirados o expirados.
-    await setDoc(
-      doc(dbInstance, 'bans', userId),
-      banData
-    );
+    await setDoc(banRef, banData);
 
     await addDoc(collection(dbInstance, 'moderationLogs'), {
-      targetUid: userId,
       action: 'ban',
-      reason,
-      actorUid: activeUser.id,
-      createdAt: serverTimestamp(),
-      details: {
-        type: banData.type,
-        expiresAt
-      }
+      targetUid: uid,
+      actorUid: getUserId(activeUser),
+      reason: reason.trim(),
+      details: type === 'temporary'
+        ? `Baneo temporal hasta ${expiresAt.toLocaleString('es-ES')}`
+        : 'Baneo permanente',
+      createdAt: serverTimestamp()
     });
 
-    showNotice('Baneo registrado correctamente.', true);
-
+    alert('Baneo aplicado correctamente.');
     await loadModerationData();
 
   } catch (error) {
-    console.error('Error aplicando baneo:', error);
-
-    showNotice(
-      'No se pudo aplicar el baneo: ' + error.message
-    );
+    console.error('Error aplicando el baneo:', error);
+    alert('No se pudo aplicar el baneo. Comprueba las reglas de Firestore.');
   }
 }
 
-// ==================================================
-// RETIRAR BANEO
-// ==================================================
-
-async function unbanUser(userId) {
-  if (!isModerator(activeUser)) {
-    showNotice('No tienes permiso para desbanear usuarios.');
+async function unbanUser(uid) {
+  if (!isModerator()) {
+    alert('No tienes permisos para realizar esta acción.');
     return;
   }
 
-  if (!confirm('¿Seguro que quieres retirar el baneo de este usuario?')) {
-    return;
-  }
+  if (!uid) return;
+
+  const confirmed = confirm(
+    `¿Seguro que quieres retirar el baneo de ${uid}?`
+  );
+
+  if (!confirmed) return;
 
   try {
-    const ban = bans.find(item => item.id === userId);
+    const banRef = doc(dbInstance, 'bans', uid);
+    const banSnapshot = await getDoc(banRef);
 
-    if (!ban || !isBanActive(ban)) {
-      showNotice('Este usuario no tiene un baneo activo.');
+    if (!banSnapshot.exists()) {
+      alert('No se ha encontrado el baneo.');
       return;
     }
 
-    showNotice('Retirando baneo…');
+    const banData = banSnapshot.data();
 
-    await updateDoc(
-      doc(dbInstance, 'bans', userId),
-      {
-        active: false,
-        unbannedAt: serverTimestamp(),
-        unbannedBy: activeUser.id
-      }
-    );
-
-    await addDoc(collection(dbInstance, 'moderationLogs'), {
-      targetUid: userId,
-      action: 'unban',
-      actorUid: activeUser.id,
-      createdAt: serverTimestamp(),
-      reason: 'Baneo retirado por moderación'
+    await updateDoc(banRef, {
+      active: false
     });
 
-    showNotice('Baneo retirado correctamente.', true);
+    await addDoc(collection(dbInstance, 'moderationLogs'), {
+      action: 'unban',
+      targetUid: uid,
+      actorUid: getUserId(activeUser),
+      reason: banData.reason || 'Baneo retirado',
+      details: 'El usuario ha sido desbaneado.',
+      createdAt: serverTimestamp()
+    });
 
+    alert('Baneo retirado correctamente.');
     await loadModerationData();
 
   } catch (error) {
-    console.error('Error retirando baneo:', error);
-
-    showNotice(
-      'No se pudo retirar el baneo: ' + error.message
-    );
+    console.error('Error retirando el baneo:', error);
+    alert('No se pudo retirar el baneo. Comprueba las reglas de Firestore.');
   }
 }
-
-// ==================================================
-// HISTORIAL DE MODERACIÓN
-// ==================================================
-
-function renderModerationHistory(history) {
-  const body = $('#moderationHistoryBody');
-  if (!body) return;
-
-  history.sort((a, b) => {
-    const dateA = a.createdAt?.toMillis?.() || 0;
-    const dateB = b.createdAt?.toMillis?.() || 0;
-
-    return dateB - dateA;
-  });
-
-  if (!history.length) {
-    body.innerHTML =
-      '<tr><td colspan="5">Todavía no hay acciones registradas.</td></tr>';
-    return;
-  }
-
-  body.innerHTML = history.map(item => {
-    const profile = profiles.find(
-      person => person.id === item.targetUid
-    );
-
-    return `
-      <tr>
-        <td>${escapeHtml(formatDate(item.createdAt))}</td>
-
-        <td>
-          ${escapeHtml(profile?.displayName || item.targetUid || 'Usuario')}
-        </td>
-
-        <td>
-          ${item.action === 'ban' ? 'Baneo' : 'Desbaneo'}
-        </td>
-
-        <td>${escapeHtml(item.actorUid || 'Desconocido')}</td>
-
-        <td>${escapeHtml(item.reason || '—')}</td>
-      </tr>
-    `;
-  }).join('');
-}
-
-// ==================================================
-// COMPROBAR SI UN USUARIO ESTÁ BANEADO
-// ==================================================
 
 export async function checkUserBan(userId) {
-  if (!userId) {
-    return {
-      banned: null,
-      error: true
-    };
-  }
+  if (!userId) return null;
 
   try {
-    // Utiliza la instancia principal de Firebase.
-    // No depende de que el panel de moderación esté inicializado.
     const snapshot = await getDoc(
       doc(db, 'bans', userId)
     );
 
-    if (!snapshot.exists()) {
-      return {
-        banned: false
-      };
-    }
+    if (!snapshot.exists()) return null;
 
     const ban = snapshot.data();
 
-    if (!isBanActive(ban)) {
-      return {
-        banned: false
-      };
-    }
+    if (!isBanActive(ban)) return null;
 
-    return {
-      banned: true,
-      reason: ban.reason || 'Sin motivo indicado',
-      type: ban.type,
-      expiresAt: ban.expiresAt || null
-    };
+    return ban;
 
   } catch (error) {
-    console.error(
-      'No se pudo comprobar el estado del baneo:',
-      error
-    );
-
-    return {
-      banned: null,
-      error: true
-    };
+    console.error('Error comprobando el baneo:', error);
+    throw error;
   }
 }
-
-// ==================================================
-// INICIALIZACIÓN
-// ==================================================
 
 export async function initModeration(database, user) {
   dbInstance = database || db;
-  activeUser = user;
+  activeUser = user || null;
 
-  if (!isModerator(user)) {
-    console.warn('Usuario sin permisos de moderación.');
-    return;
+  if (!isModerator(activeUser)) {
+    moderationInitialized = false;
+    return false;
   }
 
-  installModerationPanel();
+  const installed = installModerationPanel();
+
+  if (!installed) {
+    moderationInitialized = false;
+    return false;
+  }
 
   moderationInitialized = true;
 
-  const panel = $('#moderationTools');
-
-  if (panel) {
-    panel.hidden = false;
-  }
-
   await loadModerationData();
+
+  return true;
 }
 
-// ==================================================
-// ACTUALIZAR USUARIO ACTIVO
-// ==================================================
-
 export function updateModerationUser(user) {
-  activeUser = user;
+  activeUser = user || null;
 
-  if (!isModerator(user)) {
-    const panel = $('#moderationTools');
+  const page = getStaffPage();
 
-    if (panel) {
-      panel.hidden = true;
-    }
-
+  if (!isModerator(activeUser)) {
+    if (page) page.style.display = 'none';
     return;
   }
 
-  if (moderationInitialized) {
-    const panel = $('#moderationTools');
-
-    if (panel) {
-      panel.hidden = false;
-    }
+  if (page && moderationInitialized) {
+    page.style.display = '';
   }
 }
