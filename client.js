@@ -17,6 +17,12 @@ import {
   serverTimestamp
 } from './firebase.js';
 
+import {
+  initModeration,
+  checkUserBan,
+  updateModerationUser
+} from './moderation.js';
+
 let currentUser = null;
 let profiles = [];
 let activeConversation = null;
