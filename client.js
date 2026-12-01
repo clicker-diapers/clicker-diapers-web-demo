@@ -42,6 +42,7 @@ const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ';
 
 let currentUser = null;
 window.getCurrentUID = () => currentUser?.uid ?? null;
+
 let profiles = [];
 let activeConversation = null;
 let messagesUnsubscribe = null;
@@ -50,6 +51,7 @@ let searchTimer = null;
 let pendingPhotoFile = null;
 let clearExistingPhoto = false;
 let enteringUid = null;
+let authReady = false;
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => Array.from(document.querySelectorAll(selector));
@@ -82,7 +84,9 @@ function firebaseErrorMessage(error) {
     'permission-denied': 'Firebase ha bloqueado esta operación. Revisa las reglas de seguridad.'
   };
 
-  return messages[error?.code] || error?.message || 'No se pudo completar la operación.';
+  return messages[error?.code] ||
+    error?.message ||
+    'No se pudo completar la operación.';
 }
 
 function showScreen(id) {
@@ -97,8 +101,10 @@ function isAdmin(user = currentUser) {
 
 function canAccessAdminPanel(user = currentUser) {
   return isAdmin(user) ||
-    (user?.role === 'staff' &&
-      ['moderator', 'support'].includes(user?.companyRole));
+    (
+      user?.role === 'staff' &&
+      ['moderator', 'support'].includes(user?.companyRole)
+    );
 }
 
 function normaliseUser(user, profile = {}) {
@@ -125,6 +131,64 @@ function normaliseUser(user, profile = {}) {
 }
 
 // --------------------------------------------------
+// CONTENEDORES DE PÁGINAS Y NAVEGACIÓN
+// --------------------------------------------------
+
+function getPagesRoot() {
+  const app = $('#appScreen');
+
+  if (!app) {
+    console.error('No se encuentra #appScreen.');
+    return null;
+  }
+
+  let root = $('#cdAdminPages');
+
+  if (!root) {
+    root = document.createElement('div');
+    root.id = 'cdAdminPages';
+    app.appendChild(root);
+  }
+
+  return root;
+}
+
+function getNavigationRoot() {
+  const firstNavItem = $('[data-page]');
+
+  if (firstNavItem?.parentElement) {
+    return firstNavItem.parentElement;
+  }
+
+  const app = $('#appScreen');
+
+  if (app) return app;
+
+  console.error('No se encuentra un contenedor de navegación.');
+  return null;
+}
+
+function createNavigationButton(id, label, callback) {
+  let button = document.getElementById(id);
+
+  if (button) return button;
+
+  const nav = getNavigationRoot();
+
+  if (!nav) return null;
+
+  button = document.createElement('button');
+  button.type = 'button';
+  button.id = id;
+  button.textContent = label;
+  button.addEventListener('click', callback);
+
+  nav.appendChild(button);
+
+  return button;
+}
+
+// --------------------------------------------------
 // INSIGNIAS
 // --------------------------------------------------
 
@@ -142,6 +206,7 @@ function installBadgeStyles() {
       margin-left:6px;
       vertical-align:middle;
     }
+
     .cd-badge,.cd-company-badge {
       display:inline-flex;
       align-items:center;
@@ -149,20 +214,24 @@ function installBadgeStyles() {
       color:#fff;
       font-weight:800;
     }
+
     .cd-badge {
       width:19px;
       height:19px;
       border-radius:50%;
       font-size:12px;
     }
+
     .cd-badge-partial { background:#2585e8; }
     .cd-badge-verified { background:#d6a52c; }
+
     .cd-company-badge {
       width:21px;
       height:21px;
       border-radius:6px;
       font-size:13px;
     }
+
     .cd-company-admin { background:#c99a24; }
     .cd-company-moderator { background:#287bd8; }
     .cd-company-support { background:#8954bd; }
@@ -210,7 +279,10 @@ $$('[data-role]').forEach(button => {
     selectedRole = button.dataset.role;
 
     $$('[data-role]').forEach(item => {
-      item.setAttribute('aria-pressed', String(item.dataset.role === selectedRole));
+      item.setAttribute(
+        'aria-pressed',
+        String(item.dataset.role === selectedRole)
+      );
     });
   });
 });
@@ -229,22 +301,22 @@ $$('[data-show]').forEach(button => {
 // --------------------------------------------------
 
 async function validateBan(uid) {
-  const result = await checkUserBan(uid);
+  const ban = await checkUserBan(uid);
 
-  if (result?.error) {
-    throw new Error('No se pudo comprobar el estado de moderación. Inténtalo de nuevo.');
-  }
+  // checkUserBan devuelve el documento del baneo si está activo.
+  if (!ban) return;
 
-  if (result?.banned) {
-    await signOut(auth);
+  await signOut(auth);
 
-    const reason = result.reason || 'Incumplimiento de las normas.';
-    const expiry = result.type === 'permanent'
-      ? 'El bloqueo es permanente.'
-      : 'La cuenta tiene un bloqueo temporal.';
+  const reason = ban.reason || 'Incumplimiento de las normas.';
 
-    throw new Error(`Tu cuenta está suspendida. Motivo: ${reason}. ${expiry}`);
-  }
+  const expiry = ban.type === 'permanent'
+    ? 'El bloqueo es permanente.'
+    : 'La cuenta tiene un bloqueo temporal.';
+
+  throw new Error(
+    `Tu cuenta está suspendida. Motivo: ${reason}. ${expiry}`
+  );
 }
 
 async function completeLogin(user, profile) {
@@ -255,10 +327,11 @@ async function completeLogin(user, profile) {
   if (enteringUid === user.uid && currentUser) return;
 
   enteringUid = user.uid;
+
   enter(normalized);
 
   try {
-    initModeration(db, normalized);
+    await initModeration(db, normalized);
     updateModerationUser(normalized);
   } catch (error) {
     console.error('Error al iniciar moderación:', error);
@@ -287,7 +360,10 @@ $('#registerForm')?.addEventListener('submit', async event => {
   }
 
   if (age < 18) {
-    alertBox($('#registerNotice'), 'Para esta prueba solo se permiten cuentas ficticias de adultos.');
+    alertBox(
+      $('#registerNotice'),
+      'Para esta prueba solo se permiten cuentas ficticias de adultos.'
+    );
     return;
   }
 
@@ -296,7 +372,12 @@ $('#registerForm')?.addEventListener('submit', async event => {
   try {
     stage = 'Crear cuenta';
 
-    const credential = await createUserWithEmailAndPassword(auth, email, password);
+    const credential = await createUserWithEmailAndPassword(
+      auth,
+      email,
+      password
+    );
+
     const user = credential.user;
 
     stage = 'Actualizar nombre';
@@ -376,7 +457,12 @@ $('#loginForm')?.addEventListener('submit', async event => {
   const password = $('#loginPass')?.value;
 
   try {
-    const credential = await signInWithEmailAndPassword(auth, email, password);
+    const credential = await signInWithEmailAndPassword(
+      auth,
+      email,
+      password
+    );
+
     const user = credential.user;
 
     const snapshot = await getDoc(doc(db, 'users', user.uid));
@@ -424,18 +510,24 @@ $('#forgot')?.addEventListener('click', async () => {
 
 function enter(user) {
   currentUser = user;
+
   showScreen('appScreen');
 
   const name = user.name || 'Tu perfil';
   const initial = name.slice(0, 1).toUpperCase();
 
   if ($('#profileName')) {
-    $('#profileName').innerHTML = `${escapeHtml(name)} ${getBadgesHTML(user)}`;
+    $('#profileName').innerHTML =
+      `${escapeHtml(name)} ${getBadgesHTML(user)}`;
   }
 
   if ($('#profileMeta')) {
     $('#profileMeta').textContent =
-      (user.role === 'family' ? 'Familia' : user.role === 'staff' ? 'Equipo Clicker Diapers' : 'Niñero/a') +
+      (user.role === 'family'
+        ? 'Familia'
+        : user.role === 'staff'
+          ? 'Equipo Clicker Diapers'
+          : 'Niñero/a') +
       (user.location ? ` · ${user.location}` : '');
   }
 
@@ -445,19 +537,29 @@ function enter(user) {
       : escapeHtml(initial);
   }
 
-  if ($('#composeAvatar')) $('#composeAvatar').textContent = initial;
+  if ($('#composeAvatar')) {
+    $('#composeAvatar').textContent = initial;
+  }
+
   if ($('#logout')) $('#logout').textContent = initial;
 
-  if ($('#searchNav')) $('#searchNav').hidden = user.role !== 'family';
-  if ($('#mobileSearchNav')) $('#mobileSearchNav').hidden = user.role !== 'family';
+  if ($('#searchNav')) {
+    $('#searchNav').hidden = user.role !== 'family';
+  }
 
-  if ($('#editOwnProfile')) $('#editOwnProfile').hidden = user.role !== 'caregiver';
-  if ($('#editProfileNav')) $('#editProfileNav').hidden = user.role !== 'caregiver';
+  if ($('#mobileSearchNav')) {
+    $('#mobileSearchNav').hidden = user.role !== 'family';
+  }
 
-  if ($('#homeLayout')) $('#homeLayout').hidden = false;
-  if ($('#searchPage')) $('#searchPage').hidden = true;
-  if ($('#caregiverProfilePage')) $('#caregiverProfilePage').hidden = true;
-  if ($('#editProfilePage')) $('#editProfilePage').hidden = true;
+  if ($('#editOwnProfile')) {
+    $('#editOwnProfile').hidden = user.role !== 'caregiver';
+  }
+
+  if ($('#editProfileNav')) {
+    $('#editProfileNav').hidden = user.role !== 'caregiver';
+  }
+
+  showArea('home');
 
   if ($('#feedPage')) $('#feedPage').hidden = false;
   if ($('#messagesPage')) $('#messagesPage').hidden = true;
@@ -477,7 +579,10 @@ function enter(user) {
 
 async function loadOwnBadges(userId) {
   try {
-    const snapshot = await getDoc(doc(db, 'publicProfiles', userId));
+    const snapshot = await getDoc(
+      doc(db, 'publicProfiles', userId)
+    );
+
     if (!snapshot.exists() || currentUser?.id !== userId) return;
 
     const profile = snapshot.data();
@@ -499,7 +604,9 @@ async function loadProfiles() {
   if (!currentUser) return;
 
   try {
-    const snapshot = await getDocs(collection(db, 'publicProfiles'));
+    const snapshot = await getDocs(
+      collection(db, 'publicProfiles')
+    );
 
     profiles = snapshot.docs
       .map(item => ({ id: item.id, ...item.data() }))
@@ -509,6 +616,7 @@ async function loadProfiles() {
       );
 
     renderPeople();
+
   } catch (error) {
     if ($('#peopleList')) {
       $('#peopleList').innerHTML =
@@ -521,7 +629,9 @@ function renderPeople() {
   const list = $('#peopleList');
   if (!list) return;
 
-  const search = ($('#searchInput')?.value || '').trim().toLowerCase();
+  const search = ($('#searchInput')?.value || '')
+    .trim()
+    .toLowerCase();
 
   const filtered = profiles.filter(profile =>
     (profile.displayName || '').toLowerCase().includes(search) ||
@@ -535,7 +645,8 @@ function renderPeople() {
   }
 
   if (!filtered.length) {
-    list.innerHTML = '<div class="empty-state">Todavía no hay perfiles disponibles.</div>';
+    list.innerHTML =
+      '<div class="empty-state">Todavía no hay perfiles disponibles.</div>';
     return;
   }
 
@@ -560,10 +671,24 @@ function renderPeople() {
 // --------------------------------------------------
 
 function showArea(area) {
-  if ($('#homeLayout')) $('#homeLayout').hidden = area !== 'home';
-  if ($('#searchPage')) $('#searchPage').hidden = area !== 'search';
-  if ($('#caregiverProfilePage')) $('#caregiverProfilePage').hidden = area !== 'profile';
-  if ($('#editProfilePage')) $('#editProfilePage').hidden = area !== 'editor';
+  const pages = {
+    home: '#homeLayout',
+    search: '#searchPage',
+    profile: '#caregiverProfilePage',
+    editor: '#editProfilePage',
+    company: '#companyPage',
+    admin: '#staffAdminPage'
+  };
+
+  Object.entries(pages).forEach(([name, selector]) => {
+    const page = $(selector);
+    if (page) page.hidden = name !== area;
+  });
+
+  if (area !== 'home') {
+    if ($('#feedPage')) $('#feedPage').hidden = true;
+    if ($('#messagesPage')) $('#messagesPage').hidden = true;
+  }
 }
 
 function showSearchPage() {
@@ -572,10 +697,14 @@ function showSearchPage() {
   showArea('search');
 
   $$('[data-page]').forEach(item => {
-    item.classList.toggle('active', item.dataset.page === 'search');
+    item.classList.toggle(
+      'active',
+      item.dataset.page === 'search'
+    );
   });
 
   $('#searchPage')?.scrollIntoView({ block: 'start' });
+
   searchCaregivers();
 }
 
@@ -589,10 +718,13 @@ async function searchCaregivers() {
   const list = $('#caregiverResults');
   if (!list) return;
 
-  list.innerHTML = '<div class="empty-state">Buscando perfiles…</div>';
+  list.innerHTML =
+    '<div class="empty-state">Buscando perfiles…</div>';
 
   try {
-    const snapshot = await getDocs(collection(db, 'publicProfiles'));
+    const snapshot = await getDocs(
+      collection(db, 'publicProfiles')
+    );
 
     let caregivers = snapshot.docs
       .map(item => ({ id: item.id, ...item.data() }))
@@ -601,11 +733,17 @@ async function searchCaregivers() {
         profile.uid !== currentUser.id
       );
 
-    const location = ($('#filterLocation')?.value || '').trim().toLowerCase();
+    const location = ($('#filterLocation')?.value || '')
+      .trim()
+      .toLowerCase();
+
     const minPrice = Number($('#filterMinPrice')?.value || 0);
     const maxPrice = Number($('#filterMaxPrice')?.value || Infinity);
     const minExperience = Number($('#filterExperience')?.value || 0);
-    const language = ($('#filterLanguage')?.value || '').trim().toLowerCase();
+
+    const language = ($('#filterLanguage')?.value || '')
+      .trim()
+      .toLowerCase();
 
     if (location) {
       caregivers = caregivers.filter(person =>
@@ -615,6 +753,7 @@ async function searchCaregivers() {
 
     caregivers = caregivers.filter(person => {
       const price = Number(person.price);
+
       if (person.price !== '' && !Number.isNaN(price)) {
         if (price < minPrice || price > maxPrice) return false;
       } else if (minPrice > 0 || maxPrice !== Infinity) {
@@ -622,10 +761,13 @@ async function searchCaregivers() {
       }
 
       const experience = Number(person.experience || 0);
+
       if (experience < minExperience) return false;
 
-      if (language &&
-          !(person.languages || '').toLowerCase().includes(language)) {
+      if (
+        language &&
+        !(person.languages || '').toLowerCase().includes(language)
+      ) {
         return false;
       }
 
@@ -635,20 +777,27 @@ async function searchCaregivers() {
     const sort = $('#filterSort')?.value;
 
     if (sort === 'price') {
-      caregivers.sort((a, b) => Number(a.price || Infinity) - Number(b.price || Infinity));
+      caregivers.sort((a, b) =>
+        Number(a.price || Infinity) - Number(b.price || Infinity)
+      );
     } else if (sort === 'experience') {
-      caregivers.sort((a, b) => Number(b.experience || 0) - Number(a.experience || 0));
+      caregivers.sort((a, b) =>
+        Number(b.experience || 0) - Number(a.experience || 0)
+      );
     }
 
     profiles = caregivers;
 
     if ($('#caregiverCount')) {
       $('#caregiverCount').textContent =
-        `${caregivers.length} ${caregivers.length === 1 ? 'cuidador disponible' : 'cuidadores disponibles'}`;
+        `${caregivers.length} ${caregivers.length === 1
+          ? 'cuidador disponible'
+          : 'cuidadores disponibles'}`;
     }
 
     if ($('#searchSummary')) {
-      $('#searchSummary').textContent = `${caregivers.length} resultados`;
+      $('#searchSummary').textContent =
+        `${caregivers.length} resultados`;
     }
 
     if (!caregivers.length) {
@@ -672,23 +821,37 @@ async function searchCaregivers() {
           <div class="care-meta">${escapeHtml(person.location || 'Localidad no indicada')}</div>
           <p class="care-bio">${escapeHtml(person.bio || 'Sin descripción todavía.')}</p>
           <div class="care-tags">
-            ${person.experience ? `<span class="care-tag">${escapeHtml(person.experience)} años de experiencia</span>` : ''}
-            ${person.languages ? `<span class="care-tag">${escapeHtml(person.languages)}</span>` : ''}
+            ${person.experience
+              ? `<span class="care-tag">${escapeHtml(person.experience)} años de experiencia</span>`
+              : ''}
+            ${person.languages
+              ? `<span class="care-tag">${escapeHtml(person.languages)}</span>`
+              : ''}
           </div>
           <div class="care-bottom">
-            <span class="care-price">${person.price !== '' ? `${escapeHtml(person.price)} €/h` : 'Precio no indicado'}</span>
+            <span class="care-price">
+              ${person.price !== ''
+                ? `${escapeHtml(person.price)} €/h`
+                : 'Precio no indicado'}
+            </span>
           </div>
-          <button class="secondary" data-open-caregiver="${escapeHtml(person.id)}">Ver perfil</button>
+          <button class="secondary"
+            data-open-caregiver="${escapeHtml(person.id)}">
+            Ver perfil
+          </button>
         </div>
       </article>
     `).join('');
 
     list.querySelectorAll('[data-open-caregiver]').forEach(button => {
-      button.addEventListener('click', () => openCaregiver(button.dataset.openCaregiver));
+      button.addEventListener('click', () => {
+        openCaregiver(button.dataset.openCaregiver);
+      });
     });
 
   } catch (error) {
-    list.innerHTML = `<div class="empty-state">${escapeHtml(firebaseErrorMessage(error))}</div>`;
+    list.innerHTML =
+      `<div class="empty-state">${escapeHtml(firebaseErrorMessage(error))}</div>`;
   }
 }
 
@@ -724,7 +887,11 @@ function openCaregiver(id) {
           <span class="eyebrow">Perfil de cuidador/a</span>
           <h1>${escapeHtml(person.displayName || 'Cuidador/a')} ${getBadgesHTML(person)}</h1>
           <p>${escapeHtml(person.location || 'Localidad no indicada')}</p>
-          <div class="detail-rate">${person.price !== '' ? `${escapeHtml(person.price)} €/h` : 'Precio no indicado'}</div>
+          <div class="detail-rate">
+            ${person.price !== ''
+              ? `${escapeHtml(person.price)} €/h`
+              : 'Precio no indicado'}
+          </div>
           <p>${escapeHtml(person.bio || 'Sin descripción todavía.')}</p>
           <p>Experiencia: ${escapeHtml(person.experience || 'No indicada')}</p>
           <p>Formación: ${escapeHtml(person.education || 'No indicada')}</p>
@@ -735,13 +902,15 @@ function openCaregiver(id) {
     </article>
   `;
 
-  $('#startContact')?.addEventListener('click', () => openContactDialog(person.id));
+  $('#startContact')?.addEventListener('click', () => {
+    openContactDialog(person.id);
+  });
 
   showArea('profile');
   $('#caregiverProfilePage')?.scrollIntoView({ block: 'start' });
 }
 
-$('#backToSearch')?.addEventListener('click', () => showSearchPage());
+$('#backToSearch')?.addEventListener('click', showSearchPage);
 
 // --------------------------------------------------
 // EDITOR DE PERFIL
@@ -752,9 +921,11 @@ function setPhotoPreview(data) {
   if (!preview) return;
 
   if (data) {
-    preview.innerHTML = `<img src="${escapeHtml(data)}" alt="Vista previa de la foto">`;
+    preview.innerHTML =
+      `<img src="${escapeHtml(data)}" alt="Vista previa de la foto">`;
   } else {
-    preview.textContent = currentUser?.name?.slice(0, 1).toUpperCase() || 'CD';
+    preview.textContent =
+      currentUser?.name?.slice(0, 1).toUpperCase() || 'CD';
   }
 }
 
@@ -762,7 +933,10 @@ async function openProfileEditor() {
   if (!currentUser || currentUser.role !== 'caregiver') return;
 
   try {
-    const snapshot = await getDoc(doc(db, 'publicProfiles', currentUser.id));
+    const snapshot = await getDoc(
+      doc(db, 'publicProfiles', currentUser.id)
+    );
+
     const profile = snapshot.exists() ? snapshot.data() : {};
 
     if ($('#profileBio')) $('#profileBio').value = profile.bio || '';
@@ -773,6 +947,7 @@ async function openProfileEditor() {
     if ($('#profileServices')) $('#profileServices').value = profile.services || '';
 
     if ($('#profilePhoto')) $('#profilePhoto').value = '';
+
     pendingPhotoFile = null;
     clearExistingPhoto = false;
 
@@ -780,6 +955,7 @@ async function openProfileEditor() {
 
     showArea('editor');
     $('#editProfilePage')?.scrollIntoView({ block: 'start' });
+
   } catch (error) {
     alert(firebaseErrorMessage(error));
   }
@@ -804,36 +980,57 @@ $('#profilePhoto')?.addEventListener('change', event => {
 
   pendingPhotoFile = file;
   clearExistingPhoto = false;
+
   setPhotoPreview(URL.createObjectURL(file));
 });
 
 $('#removePhoto')?.addEventListener('click', () => {
   pendingPhotoFile = null;
   clearExistingPhoto = true;
+
   if ($('#profilePhoto')) $('#profilePhoto').value = '';
+
   setPhotoPreview('');
 });
 
-$('#backFromEditor')?.addEventListener('click', () => showArea('home'));
+$('#backFromEditor')?.addEventListener('click', () => {
+  showArea('home');
+});
 
 $('#caregiverProfileForm')?.addEventListener('submit', async event => {
   event.preventDefault();
+
   if (!currentUser || currentUser.role !== 'caregiver') return;
 
-  const button = event.currentTarget.querySelector('button[type="submit"]');
+  const button = event.currentTarget.querySelector(
+    'button[type="submit"]'
+  );
+
   if (button) button.disabled = true;
 
   try {
-    const profileRef = doc(db, 'publicProfiles', currentUser.id);
+    const profileRef = doc(
+      db,
+      'publicProfiles',
+      currentUser.id
+    );
+
     const snapshot = await getDoc(profileRef);
     const oldProfile = snapshot.exists() ? snapshot.data() : {};
 
     let photoURL = oldProfile.photoURL || '';
+    let photoPath = oldProfile.photoPath || '';
 
     if (pendingPhotoFile) {
-      const photoRef = ref(storage, `profilePhotos/${currentUser.id}/${Date.now()}_${pendingPhotoFile.name}`);
+      const photoRef = ref(
+        storage,
+        `profilePhotos/${currentUser.id}/${Date.now()}_${pendingPhotoFile.name}`
+      );
+
       await uploadBytes(photoRef, pendingPhotoFile);
+
       photoURL = await getDownloadURL(photoRef);
+      photoPath = photoRef.fullPath;
 
       if (oldProfile.photoPath) {
         try {
@@ -843,12 +1040,6 @@ $('#caregiverProfileForm')?.addEventListener('submit', async event => {
         }
       }
 
-      const photoPath = photoRef.fullPath;
-
-      await updateDoc(profileRef, {
-        photoURL,
-        photoPath
-      });
     } else if (clearExistingPhoto) {
       if (oldProfile.photoPath) {
         try {
@@ -857,7 +1048,9 @@ $('#caregiverProfileForm')?.addEventListener('submit', async event => {
           console.warn('No se pudo borrar la foto:', error);
         }
       }
+
       photoURL = '';
+      photoPath = '';
     }
 
     const updates = {
@@ -868,21 +1061,36 @@ $('#caregiverProfileForm')?.addEventListener('submit', async event => {
       languages: $('#profileLanguages')?.value.trim() || '',
       services: $('#profileServices')?.value.trim() || '',
       photoURL,
+      photoPath,
       updatedAt: serverTimestamp()
     };
 
-    if (clearExistingPhoto) updates.photoPath = '';
-
     await updateDoc(profileRef, updates);
 
-    Object.assign(currentUser, updates);
+    Object.assign(currentUser, {
+      ...updates,
+      updatedAt: undefined
+    });
 
-    alertBox($('#profileSaveNotice'), 'Perfil actualizado correctamente.', true);
+    pendingPhotoFile = null;
+    clearExistingPhoto = false;
+
+    alertBox(
+      $('#profileSaveNotice'),
+      'Perfil actualizado correctamente.',
+      true
+    );
+
     enter(currentUser);
 
   } catch (error) {
     console.error('Error al guardar perfil:', error);
-    alertBox($('#profileSaveNotice'), firebaseErrorMessage(error));
+
+    alertBox(
+      $('#profileSaveNotice'),
+      firebaseErrorMessage(error)
+    );
+
   } finally {
     if (button) button.disabled = false;
   }
@@ -900,7 +1108,6 @@ async function openContactDialog(userId) {
   if (!currentUser || userId === currentUser.id) return;
 
   if ($('#contactUserId')) $('#contactUserId').value = userId;
-
   if ($('#firstMessage')) $('#firstMessage').value = '';
   if ($('#contactNotice')) $('#contactNotice').textContent = '';
 
@@ -910,11 +1117,16 @@ async function openContactDialog(userId) {
     dialog.showModal();
   } else {
     const message = prompt('Escribe tu primer mensaje:');
-    if (message) await sendFirstMessage(userId, message);
+
+    if (message) {
+      await sendFirstMessage(userId, message);
+    }
   }
 }
 
 async function sendFirstMessage(userId, message) {
+  if (!currentUser || !message.trim()) return;
+
   const chatId = conversationId(currentUser.id, userId);
   const chatRef = doc(db, 'chats', chatId);
   const chatSnapshot = await getDoc(chatRef);
@@ -933,13 +1145,18 @@ async function sendFirstMessage(userId, message) {
     });
   }
 
-  await addDoc(collection(db, 'chats', chatId, 'messages'), {
-    senderId: currentUser.id,
-    text: message,
-    createdAt: serverTimestamp()
-  });
+  await addDoc(
+    collection(db, 'chats', chatId, 'messages'),
+    {
+      senderId: currentUser.id,
+      text: message,
+      createdAt: serverTimestamp()
+    }
+  );
 
-  if ($('#contactDialog')?.open) $('#contactDialog').close();
+  if ($('#contactDialog')?.open) {
+    $('#contactDialog').close();
+  }
 
   openConversation(chatId, userId);
 }
@@ -973,87 +1190,123 @@ $('#contactDialog')?.addEventListener('close', () => {
 function listenInbox() {
   if (!currentUser) return;
 
-  if (inboxUnsubscribe) inboxUnsubscribe();
+  if (inboxUnsubscribe) {
+    inboxUnsubscribe();
+    inboxUnsubscribe = null;
+  }
 
   const chatsQuery = query(
     collection(db, 'chats'),
     where('participants', 'array-contains', currentUser.id)
   );
 
-  inboxUnsubscribe = onSnapshot(chatsQuery, async snapshot => {
-    const list = $('#inboxList');
-    if (!list) return;
+  inboxUnsubscribe = onSnapshot(
+    chatsQuery,
+    async snapshot => {
+      const list = $('#inboxList');
+      if (!list) return;
 
-    if (!snapshot.docs.length) {
-      list.innerHTML = '<div class="empty-state">Todavía no tienes conversaciones.</div>';
-      return;
-    }
+      if (!snapshot.docs.length) {
+        list.innerHTML =
+          '<div class="empty-state">Todavía no tienes conversaciones.</div>';
+        return;
+      }
 
-    const chats = await Promise.all(snapshot.docs.map(async chatDoc => {
-      const chat = chatDoc.data();
-      const otherId = chat.participants.find(id => id !== currentUser.id);
-      const person = profiles.find(profile => profile.id === otherId);
+      const chats = await Promise.all(
+        snapshot.docs.map(async chatDoc => {
+          const chat = chatDoc.data();
 
-      return {
-        id: chatDoc.id,
-        otherId,
-        name: person?.displayName || 'Usuario',
-        lastMessage: chat.lastMessage || ''
-      };
-    }));
+          const otherId = chat.participants.find(
+            id => id !== currentUser.id
+          );
 
-    list.innerHTML = chats.map(chat => `
-      <button class="inbox-item" data-chat-id="${escapeHtml(chat.id)}" data-other-id="${escapeHtml(chat.otherId)}">
-        <strong>${escapeHtml(chat.name)}</strong>
-        <span>${escapeHtml(chat.lastMessage)}</span>
-      </button>
-    `).join('');
+          const person = profiles.find(
+            profile => profile.id === otherId
+          );
 
-    list.querySelectorAll('[data-chat-id]').forEach(button => {
-      button.addEventListener('click', () => {
-        openConversation(button.dataset.chatId, button.dataset.otherId);
+          return {
+            id: chatDoc.id,
+            otherId,
+            name: person?.displayName || 'Usuario',
+            lastMessage: chat.lastMessage || ''
+          };
+        })
+      );
+
+      list.innerHTML = chats.map(chat => `
+        <button class="inbox-item"
+          data-chat-id="${escapeHtml(chat.id)}"
+          data-other-id="${escapeHtml(chat.otherId)}">
+          <strong>${escapeHtml(chat.name)}</strong>
+          <span>${escapeHtml(chat.lastMessage)}</span>
+        </button>
+      `).join('');
+
+      list.querySelectorAll('[data-chat-id]').forEach(button => {
+        button.addEventListener('click', () => {
+          openConversation(
+            button.dataset.chatId,
+            button.dataset.otherId
+          );
+        });
       });
-    });
-  }, error => {
-    console.error('Error en bandeja de entrada:', error);
-  });
+    },
+    error => {
+      console.error('Error en bandeja de entrada:', error);
+    }
+  );
 }
 
 function openConversation(chatId, otherId) {
-  activeConversation = { id: chatId, otherId };
+  activeConversation = {
+    id: chatId,
+    otherId
+  };
 
-  const person = profiles.find(profile => profile.id === otherId);
+  const person = profiles.find(
+    profile => profile.id === otherId
+  );
 
   if ($('#chatHeader')) {
-    $('#chatHeader').textContent = person?.displayName || 'Conversación';
+    $('#chatHeader').textContent =
+      person?.displayName || 'Conversación';
   }
 
   if ($('#chatView')) $('#chatView').hidden = false;
 
-  if (messagesUnsubscribe) messagesUnsubscribe();
+  if (messagesUnsubscribe) {
+    messagesUnsubscribe();
+    messagesUnsubscribe = null;
+  }
 
   const messagesQuery = query(
     collection(db, 'chats', chatId, 'messages'),
     orderBy('createdAt', 'asc')
   );
 
-  messagesUnsubscribe = onSnapshot(messagesQuery, snapshot => {
-    const container = $('#chatMessages');
-    if (!container) return;
+  messagesUnsubscribe = onSnapshot(
+    messagesQuery,
+    snapshot => {
+      const container = $('#chatMessages');
+      if (!container) return;
 
-    container.innerHTML = snapshot.docs.map(item => {
-      const message = item.data();
-      const own = message.senderId === currentUser.id;
+      container.innerHTML = snapshot.docs.map(item => {
+        const message = item.data();
+        const own = message.senderId === currentUser.id;
 
-      return `
-        <div class="message ${own ? 'own' : ''}">
-          <p>${escapeHtml(message.text)}</p>
-        </div>
-      `;
-    }).join('');
+        return `
+          <div class="message ${own ? 'own' : ''}">
+            <p>${escapeHtml(message.text)}</p>
+          </div>
+        `;
+      }).join('');
 
-    container.scrollTop = container.scrollHeight;
-  });
+      container.scrollTop = container.scrollHeight;
+    },
+    error => {
+      console.error('Error cargando mensajes:', error);
+    }
+  );
 }
 
 $('#chatForm')?.addEventListener('submit', async event => {
@@ -1069,11 +1322,14 @@ $('#chatForm')?.addEventListener('submit', async event => {
   try {
     const chatId = activeConversation.id;
 
-    await addDoc(collection(db, 'chats', chatId, 'messages'), {
-      senderId: currentUser.id,
-      text: message,
-      createdAt: serverTimestamp()
-    });
+    await addDoc(
+      collection(db, 'chats', chatId, 'messages'),
+      {
+        senderId: currentUser.id,
+        text: message,
+        createdAt: serverTimestamp()
+      }
+    );
 
     await updateDoc(doc(db, 'chats', chatId), {
       lastMessage: message,
@@ -1081,6 +1337,7 @@ $('#chatForm')?.addEventListener('submit', async event => {
     });
 
     input.value = '';
+
   } catch (error) {
     alert(firebaseErrorMessage(error));
   }
@@ -1093,10 +1350,15 @@ $('#chatForm')?.addEventListener('submit', async event => {
 function installCompanyPanel() {
   if (!isAdmin()) return;
 
+  const root = getPagesRoot();
+  if (!root) return;
+
   if (!$('#companyPage')) {
     const page = document.createElement('section');
+
     page.id = 'companyPage';
     page.hidden = true;
+
     page.innerHTML = `
       <div class="card">
         <h2>Panel de empresa</h2>
@@ -1105,24 +1367,24 @@ function installCompanyPanel() {
       </div>
     `;
 
-    $('#appScreen main')?.appendChild(page);
+    root.appendChild(page);
   }
 
-  if (!$('#companyNav')) {
-    const button = document.createElement('button');
-    button.id = 'companyNav';
-    button.textContent = 'Empresa';
-    button.addEventListener('click', showCompanyPage);
-    $('.nav')?.appendChild(button);
-  }
+  createNavigationButton(
+    'companyNav',
+    'Empresa',
+    showCompanyPage
+  );
 }
 
 async function showCompanyPage() {
   if (!isAdmin()) return;
 
-  showArea('home');
-  if ($('#homeLayout')) $('#homeLayout').hidden = true;
-  if ($('#companyPage')) $('#companyPage').hidden = false;
+  showArea('company');
+
+  $$('[data-page]').forEach(item => {
+    item.classList.remove('active');
+  });
 
   await loadCompanyProfiles();
 }
@@ -1132,7 +1394,9 @@ async function loadCompanyProfiles() {
   if (!container) return;
 
   try {
-    const snapshot = await getDocs(collection(db, 'publicProfiles'));
+    const snapshot = await getDocs(
+      collection(db, 'publicProfiles')
+    );
 
     const people = snapshot.docs.map(item => ({
       id: item.id,
@@ -1144,22 +1408,29 @@ async function loadCompanyProfiles() {
         <strong>${escapeHtml(person.displayName || 'Usuario')}</strong>
         <span>${escapeHtml(person.role || '')}</span>
         <span>${escapeHtml(person.verificationStatus || 'unverified')}</span>
+
         <select data-verification="${escapeHtml(person.id)}">
           <option value="unverified" ${person.verificationStatus === 'unverified' ? 'selected' : ''}>Sin verificar</option>
           <option value="partial" ${person.verificationStatus === 'partial' ? 'selected' : ''}>Verificación parcial</option>
           <option value="verified" ${person.verificationStatus === 'verified' ? 'selected' : ''}>Verificado</option>
         </select>
+
         <select data-company-role="${escapeHtml(person.id)}">
           <option value="">Sin cargo</option>
           <option value="moderator" ${person.companyRole === 'moderator' ? 'selected' : ''}>Moderador</option>
           <option value="support" ${person.companyRole === 'support' ? 'selected' : ''}>Soporte</option>
         </select>
-        <button data-save-company="${escapeHtml(person.id)}">Guardar</button>
+
+        <button type="button" data-save-company="${escapeHtml(person.id)}">
+          Guardar
+        </button>
       </div>
     `).join('');
 
     container.querySelectorAll('[data-save-company]').forEach(button => {
-      button.addEventListener('click', () => saveCompanyProfile(button.dataset.saveCompany));
+      button.addEventListener('click', () => {
+        saveCompanyProfile(button.dataset.saveCompany);
+      });
     });
 
   } catch (error) {
@@ -1170,22 +1441,37 @@ async function loadCompanyProfiles() {
 async function saveCompanyProfile(uid) {
   if (!isAdmin()) return;
 
-  const verificationStatus = $(`[data-verification="${uid}"]`)?.value;
-  const companyRole = $(`[data-company-role="${uid}"]`)?.value || null;
+  const verificationStatus =
+    $(`[data-verification="${uid}"]`)?.value;
+
+  const companyRole =
+    $(`[data-company-role="${uid}"]`)?.value || null;
+
+  if (!['unverified', 'partial', 'verified'].includes(verificationStatus)) {
+    alert('Estado de verificación no válido.');
+    return;
+  }
+
+  if (![null, 'moderator', 'support'].includes(companyRole)) {
+    alert('Cargo de empresa no válido.');
+    return;
+  }
 
   try {
-    await updateDoc(doc(db, 'publicProfiles', uid), {
-      verificationStatus,
-      companyRole
-    });
-
-    await updateDoc(doc(db, 'users', uid), {
-      verificationStatus,
-      companyRole
-    });
+    // Solo se modifica el perfil público.
+    // Las reglas actuales no permiten actualizar users desde el cliente.
+    await updateDoc(
+      doc(db, 'publicProfiles', uid),
+      {
+        verificationStatus,
+        companyRole
+      }
+    );
 
     alert('Perfil actualizado.');
-    loadCompanyProfiles();
+
+    await loadCompanyProfiles();
+
   } catch (error) {
     alert(firebaseErrorMessage(error));
   }
@@ -1198,33 +1484,46 @@ async function saveCompanyProfile(uid) {
 function installStaffAdminPanel() {
   if (!canAccessAdminPanel()) return;
 
+  const root = getPagesRoot();
+  if (!root) return;
+
   if (!$('#staffAdminPage')) {
     const page = document.createElement('section');
+
     page.id = 'staffAdminPage';
     page.hidden = true;
+
     page.innerHTML = `
       <div class="card">
-        <h2>Panel de moderación</h2>
-        <div id="moderationPanel"></div>
+        <h2>Panel de administración</h2>
+        <p>Herramientas internas de Clicker Diapers.</p>
       </div>
     `;
 
-    $('#appScreen main')?.appendChild(page);
+    root.appendChild(page);
   }
 
-  if (!$('#staffAdminNav')) {
-    const button = document.createElement('button');
-    button.id = 'staffAdminNav';
-    button.textContent = 'Moderación';
-    button.addEventListener('click', () => {
-      if (!canAccessAdminPanel()) return;
+  createNavigationButton(
+    'staffAdminNav',
+    'Moderación',
+    showStaffAdminPage
+  );
+}
 
-      showArea('home');
-      if ($('#homeLayout')) $('#homeLayout').hidden = true;
-      if ($('#staffAdminPage')) $('#staffAdminPage').hidden = false;
-    });
+async function showStaffAdminPage() {
+  if (!canAccessAdminPanel()) return;
 
-    $('.nav')?.appendChild(button);
+  showArea('admin');
+
+  $$('[data-page]').forEach(item => {
+    item.classList.remove('active');
+  });
+
+  try {
+    await initModeration(db, currentUser);
+    updateModerationUser(currentUser);
+  } catch (error) {
+    console.error('No se pudo abrir el panel de moderación:', error);
   }
 }
 
@@ -1258,16 +1557,22 @@ $$('[data-page]').forEach(button => {
 
     if (page === 'messages') {
       showArea('home');
+
       if ($('#feedPage')) $('#feedPage').hidden = true;
       if ($('#messagesPage')) $('#messagesPage').hidden = false;
+
     } else {
       showArea('home');
+
       if ($('#feedPage')) $('#feedPage').hidden = false;
       if ($('#messagesPage')) $('#messagesPage').hidden = true;
     }
 
     $$('[data-page]').forEach(item => {
-      item.classList.toggle('active', item.dataset.page === page);
+      item.classList.toggle(
+        'active',
+        item.dataset.page === page
+      );
     });
 
     if (page === 'people') {
@@ -1282,24 +1587,38 @@ $$('[data-page]').forEach(button => {
 // --------------------------------------------------
 
 async function logout() {
-  if (messagesUnsubscribe) messagesUnsubscribe();
-  if (inboxUnsubscribe) inboxUnsubscribe();
+  if (messagesUnsubscribe) {
+    messagesUnsubscribe();
+    messagesUnsubscribe = null;
+  }
+
+  if (inboxUnsubscribe) {
+    inboxUnsubscribe();
+    inboxUnsubscribe = null;
+  }
+
+  if (enteringUid) {
+    enteringUid = null;
+  }
 
   try {
     await signOut(auth);
   } catch (error) {
-    alert(error.message);
+    alert(firebaseErrorMessage(error));
+    return;
   }
 
   currentUser = null;
   profiles = [];
   activeConversation = null;
-  enteringUid = null;
 
   showScreen('authScreen');
 
   if ($('#loginPane')) $('#loginPane').hidden = false;
   if ($('#registerPane')) $('#registerPane').hidden = true;
+
+  if ($('#companyPage')) $('#companyPage').hidden = true;
+  if ($('#staffAdminPage')) $('#staffAdminPage').hidden = true;
 }
 
 $('#logout')?.addEventListener('click', logout);
@@ -1318,21 +1637,38 @@ $('#composeButton')?.addEventListener('click', () => {
 // --------------------------------------------------
 
 onAuthStateChanged(auth, async user => {
+  authReady = true;
+
   if (!user) {
     currentUser = null;
     enteringUid = null;
 
-    if (messagesUnsubscribe) messagesUnsubscribe();
-    if (inboxUnsubscribe) inboxUnsubscribe();
+    if (messagesUnsubscribe) {
+      messagesUnsubscribe();
+      messagesUnsubscribe = null;
+    }
+
+    if (inboxUnsubscribe) {
+      inboxUnsubscribe();
+      inboxUnsubscribe = null;
+    }
+
+    showScreen('authScreen');
+
+    updateModerationUser(null);
 
     return;
   }
 
   try {
-    const snapshot = await getDoc(doc(db, 'users', user.uid));
+    const snapshot = await getDoc(
+      doc(db, 'users', user.uid)
+    );
 
     if (!snapshot.exists()) {
-      console.warn('La cuenta no tiene documento de usuario en Firestore.');
+      console.warn(
+        'La cuenta no tiene documento de usuario en Firestore.'
+      );
       return;
     }
 
