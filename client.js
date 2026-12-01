@@ -555,8 +555,8 @@ function getPublicRole(user) {
 }
   if ($('#profileAvatar')) {
     $('#profileAvatar').innerHTML = user.photoURL
-      ? `<img src="${escapeHtml(user.photoURL)}" alt="Foto de perfil">`
-      : escapeHtml(initial);
+  ? `<img src="${escapeHtml(user.photoURL)}" alt="Foto de perfil">`
+  : escapeHtml(initial);
   }
 
   if ($('#composeAvatar')) {
