@@ -1,3 +1,4 @@
+
 import {
   auth,
   db,
@@ -259,7 +260,7 @@ function getBadgesHTML(profile = {}) {
   const badge = badges[profile.companyRole];
 
   if (badge) {
-    html += <span class="cd-company-badge ${badge[0]}" title="${badge[2]}">${badge[1]}</span>;
+    html += `<span class="cd-company-badge ${badge[0]}" title="${badge[2]}">${badge[1]}</span>`;
   }
 
   return html + '</span>';
@@ -271,7 +272,7 @@ installBadgeStyles();
 // TIPO DE CUENTA
 // --------------------------------------------------
 
-let selectedRole = 'staff';
+let selectedRole = 'caregiver';
 
 $$('[data-role]').forEach(button => {
   button.addEventListener('click', () => {
@@ -314,41 +315,11 @@ async function validateBan(uid) {
     : 'La cuenta tiene un bloqueo temporal.';
 
   throw new Error(
-    Tu cuenta está suspendida. Motivo: ${reason}. ${expiry}
+    `Tu cuenta está suspendida. Motivo: ${reason}. ${expiry}`
   );
 }
 
 async function completeLogin(user, profile) {
-  await validateBan(user.uid);
-
-  // Obtener también el perfil público, donde se guardan
-  // los cargos de empresa y los permisos del personal.
-  const publicSnapshot = await getDoc(
-    doc(db, 'publicProfiles', user.uid)
-  );
-
-  const publicProfile = publicSnapshot.exists()
-    ? publicSnapshot.data()
-    : {};
-
-  const normalized = normaliseUser(user, {
-    ...profile,
-    ...publicProfile
-  });
-
-  if (enteringUid === user.uid && currentUser) return;
-
-  enteringUid = user.uid;
-
-  enter(normalized);
-
-  try {
-    await initModeration(db, normalized);
-    updateModerationUser(normalized);
-  } catch (error) {
-    console.error('Error al iniciar moderación:', error);
-  }
-}
   await validateBan(user.uid);
 
   const normalized = normaliseUser(user, profile);
@@ -470,7 +441,7 @@ $('#registerForm')?.addEventListener('submit', async event => {
 
     alertBox(
       $('#registerNotice'),
-      Fallo en: ${stage}. ${firebaseErrorMessage(error)}
+      `Fallo en: ${stage}. ${firebaseErrorMessage(error)}`
     );
   }
 });
@@ -547,33 +518,22 @@ function enter(user) {
 
   if ($('#profileName')) {
     $('#profileName').innerHTML =
-      ${escapeHtml(name)} ${getBadgesHTML(user)};
+      `${escapeHtml(name)} ${getBadgesHTML(user)}`;
   }
 
-const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ2';
-
-function getPublicRole(user) {
-  if (!user) return '';
-
-  const uid = user.uid || user.id;
-
-  if (user.role === 'staff' || uid === ADMIN_UID) {
-    return 'STAFF';
+  if ($('#profileMeta')) {
+    $('#profileMeta').textContent =
+      (user.role === 'family'
+        ? 'Familia'
+        : user.role === 'staff'
+          ? 'Equipo Clicker Diapers'
+          : 'Niñero/a') +
+      (user.location ? ` · ${user.location}` : '');
   }
 
-  if (user.role === 'caregiver') {
-    return 'Niñero/a';
-  }
-
-  if (user.role === 'family') {
-    return 'Familia';
-  }
-
-  return 'Usuario';
-}
   if ($('#profileAvatar')) {
     $('#profileAvatar').innerHTML = user.photoURL
-      ? <img src="${escapeHtml(user.photoURL)}" alt="Foto de perfil">
+      ? `<img src="${escapeHtml(user.photoURL)}" alt="Foto de perfil">`
       : escapeHtml(initial);
   }
 
@@ -629,7 +589,7 @@ async function loadOwnBadges(userId) {
 
     if ($('#profileName')) {
       $('#profileName').innerHTML =
-        ${escapeHtml(currentUser.name)} ${getBadgesHTML(profile)};
+        `${escapeHtml(currentUser.name)} ${getBadgesHTML(profile)}`;
     }
   } catch (error) {
     console.error('Error al cargar insignias:', error);
@@ -660,7 +620,7 @@ async function loadProfiles() {
   } catch (error) {
     if ($('#peopleList')) {
       $('#peopleList').innerHTML =
-        <div class="empty-state">${escapeHtml(firebaseErrorMessage(error))}</div>;
+        `<div class="empty-state">${escapeHtml(firebaseErrorMessage(error))}</div>`;
     }
   }
 }
@@ -694,7 +654,7 @@ function renderPeople() {
     <article class="person">
       <div class="person-avatar">
         ${user.photoURL
-          ? <img src="${escapeHtml(user.photoURL)}" alt="">
+          ? `<img src="${escapeHtml(user.photoURL)}" alt="">`
           : escapeHtml((user.displayName || 'U').slice(0, 1).toUpperCase())}
       </div>
       <div>
@@ -837,7 +797,7 @@ async function searchCaregivers() {
 
     if ($('#searchSummary')) {
       $('#searchSummary').textContent =
-        ${caregivers.length} resultados;
+        `${caregivers.length} resultados`;
     }
 
     if (!caregivers.length) {
@@ -853,7 +813,7 @@ async function searchCaregivers() {
       <article class="care-card">
         <div class="care-photo">
           ${person.photoURL
-            ? <img src="${escapeHtml(person.photoURL)}" alt="">
+            ? `<img src="${escapeHtml(person.photoURL)}" alt="">`
             : escapeHtml((person.displayName || 'U').slice(0, 1).toUpperCase())}
         </div>
         <div class="care-card-body">
@@ -862,16 +822,16 @@ async function searchCaregivers() {
           <p class="care-bio">${escapeHtml(person.bio || 'Sin descripción todavía.')}</p>
           <div class="care-tags">
             ${person.experience
-              ? <span class="care-tag">${escapeHtml(person.experience)} años de experiencia</span>
+              ? `<span class="care-tag">${escapeHtml(person.experience)} años de experiencia</span>`
               : ''}
             ${person.languages
-              ? <span class="care-tag">${escapeHtml(person.languages)}</span>
+              ? `<span class="care-tag">${escapeHtml(person.languages)}</span>`
               : ''}
           </div>
           <div class="care-bottom">
             <span class="care-price">
               ${person.price !== ''
-                ? ${escapeHtml(person.price)} €/h
+                ? `${escapeHtml(person.price)} €/h`
                 : 'Precio no indicado'}
             </span>
           </div>
@@ -891,7 +851,7 @@ async function searchCaregivers() {
 
   } catch (error) {
     list.innerHTML =
-      <div class="empty-state">${escapeHtml(firebaseErrorMessage(error))}</div>;
+      `<div class="empty-state">${escapeHtml(firebaseErrorMessage(error))}</div>`;
   }
 }
 
@@ -920,7 +880,7 @@ function openCaregiver(id) {
       <div class="detail-hero">
         <div class="detail-photo">
           ${person.photoURL
-            ? <img src="${escapeHtml(person.photoURL)}" alt="">
+            ? `<img src="${escapeHtml(person.photoURL)}" alt="">`
             : escapeHtml((person.displayName || 'U').slice(0, 1).toUpperCase())}
         </div>
         <div class="detail-title">
@@ -929,7 +889,7 @@ function openCaregiver(id) {
           <p>${escapeHtml(person.location || 'Localidad no indicada')}</p>
           <div class="detail-rate">
             ${person.price !== ''
-              ? ${escapeHtml(person.price)} €/h
+              ? `${escapeHtml(person.price)} €/h`
               : 'Precio no indicado'}
           </div>
           <p>${escapeHtml(person.bio || 'Sin descripción todavía.')}</p>
@@ -962,7 +922,7 @@ function setPhotoPreview(data) {
 
   if (data) {
     preview.innerHTML =
-      <img src="${escapeHtml(data)}" alt="Vista previa de la foto">;
+      `<img src="${escapeHtml(data)}" alt="Vista previa de la foto">`;
   } else {
     preview.textContent =
       currentUser?.name?.slice(0, 1).toUpperCase() || 'CD';
@@ -1064,7 +1024,7 @@ $('#caregiverProfileForm')?.addEventListener('submit', async event => {
     if (pendingPhotoFile) {
       const photoRef = ref(
         storage,
-        profilePhotos/${currentUser.id}/${Date.now()}_${pendingPhotoFile.name}
+        `profilePhotos/${currentUser.id}/${Date.now()}_${pendingPhotoFile.name}`
       );
 
       await uploadBytes(photoRef, pendingPhotoFile);
@@ -1482,10 +1442,10 @@ async function saveCompanyProfile(uid) {
   if (!isAdmin()) return;
 
   const verificationStatus =
-    $([data-verification="${uid}"])?.value;
+    $(`[data-verification="${uid}"]`)?.value;
 
   const companyRole =
-    $([data-company-role="${uid}"])?.value || null;
+    $(`[data-company-role="${uid}"]`)?.value || null;
 
   if (!['unverified', 'partial', 'verified'].includes(verificationStatus)) {
     alert('Estado de verificación no válido.');
