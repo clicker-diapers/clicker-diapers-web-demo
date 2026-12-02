@@ -259,7 +259,7 @@ function getBadgesHTML(profile = {}) {
   const badge = badges[profile.companyRole];
 
   if (badge) {
-    html += <span class="cd-company-badge ${badge[0]}" title="${badge[2]}">${badge[1]}</span>;
+    html += `<span class="cd-company-badge ${badge[0]}" title="${badge[2]}">${badge[1]}</span>`;
   }
 
   return html + '</span>';
@@ -313,15 +313,27 @@ async function validateBan(uid) {
     ? 'El bloqueo es permanente.'
     : 'La cuenta tiene un bloqueo temporal.';
 
-  throw new Error(
-    Tu cuenta está suspendida. Motivo: ${reason}. ${expiry}
-  );
+throw new Error(
+  `Tu cuenta está suspendida. Motivo: ${reason}. ${expiry}`
+);
 }
-
 async function completeLogin(user, profile) {
   await validateBan(user.uid);
 
-  const normalized = normaliseUser(user, profile);
+  // Obtener también el perfil público, donde se guardan
+  // los cargos de empresa y los permisos del personal.
+  const publicSnapshot = await getDoc(
+    doc(db, 'publicProfiles', user.uid)
+  );
+
+  const publicProfile = publicSnapshot.exists()
+    ? publicSnapshot.data()
+    : {};
+
+  const normalized = normaliseUser(user, {
+    ...profile,
+    ...publicProfile
+  });
 
   if (enteringUid === user.uid && currentUser) return;
 
@@ -439,9 +451,10 @@ $('#registerForm')?.addEventListener('submit', async event => {
     console.error('Error de registro:', stage, error);
 
     alertBox(
-      $('#registerNotice'),
-      Fallo en: ${stage}. ${firebaseErrorMessage(error)}
-    );
+  $('#registerNotice'),
+  `Fallo en: ${stage}. ${firebaseErrorMessage(error)}`
+);
+);
   }
 });
 
@@ -474,8 +487,14 @@ $('#loginForm')?.addEventListener('submit', async event => {
     await completeLogin(user, snapshot.data());
 
   } catch (error) {
-    alertBox($('#loginNotice'), firebaseErrorMessage(error));
-  }
+  console.error('ERROR COMPLETO AL INICIAR SESIÓN:', error);
+
+  alert(
+    'Error al iniciar sesión:\n' +
+    (error.code || '') + '\n' +
+    (error.message || error)
+  );
+}
 });
 
 // --------------------------------------------------
@@ -516,8 +535,8 @@ function enter(user) {
   const initial = name.slice(0, 1).toUpperCase();
 
   if ($('#profileName')) {
-    $('#profileName').innerHTML =
-      ${escapeHtml(name)} ${getBadgesHTML(user)};
+$('#profileName').innerHTML =
+  `${escapeHtml(name)} ${getBadgesHTML(user)}`;
   }
 
 const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ2';
@@ -543,8 +562,8 @@ function getPublicRole(user) {
 }
   if ($('#profileAvatar')) {
     $('#profileAvatar').innerHTML = user.photoURL
-      ? <img src="${escapeHtml(user.photoURL)}" alt="Foto de perfil">
-      : escapeHtml(initial);
+  ? `<img src="${escapeHtml(user.photoURL)}" alt="Foto de perfil">`
+  : escapeHtml(initial);
   }
 
   if ($('#composeAvatar')) {
