@@ -18,6 +18,7 @@ let activeUser = null;
 let profiles = [];
 let bans = [];
 let moderationLogs = [];
+let userReports = [];
 let moderationInitialized = false;
 let loadingModeration = false;
 
@@ -54,6 +55,26 @@ function getStaffPage() {
   return $('#staffAdminPage');
 }
 
+function getProfileName(uid) {
+  const profile = profiles.find(item => item.id === uid);
+
+  return profile?.displayName ||
+    profile?.name ||
+    uid ||
+    'Desconocido';
+}
+
+function getReportStatusLabel(status) {
+  const labels = {
+    pending: 'Pendiente',
+    reviewing: 'En revisión',
+    resolved: 'Resuelta',
+    dismissed: 'Descartada'
+  };
+
+  return labels[status] || 'Estado desconocido';
+}
+
 function installModerationPanel() {
   const page = getStaffPage();
 
@@ -72,7 +93,7 @@ function installModerationPanel() {
   panel.innerHTML = `
     <div class="moderation-header">
       <h2>Panel de moderación</h2>
-      <p>Gestión de usuarios, sanciones e historial.</p>
+      <p>Gestión de usuarios, sanciones, denuncias e historial.</p>
       <button type="button" id="moderationRefresh">
         Actualizar datos
       </button>
@@ -80,6 +101,27 @@ function installModerationPanel() {
 
     <div class="moderation-stats" id="moderationStats">
       Cargando estadísticas...
+    </div>
+
+    <h3>Denuncias de usuarios</h3>
+
+    <div class="moderation-table-wrapper">
+      <table class="moderation-table">
+        <thead>
+          <tr>
+            <th>Denunciante</th>
+            <th>Usuario denunciado</th>
+            <th>Motivo</th>
+            <th>Descripción</th>
+            <th>Estado</th>
+            <th>Fecha</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="moderationReports">
+          <tr><td colspan="7">Cargando denuncias...</td></tr>
+        </tbody>
+      </table>
     </div>
 
     <h3>Usuarios</h3>
@@ -143,6 +185,26 @@ function installModerationPanel() {
     }
   });
 
+  $('#moderationReports', panel)?.addEventListener('click', event => {
+    const button = event.target.closest('button[data-report-action]');
+    if (!button) return;
+
+    const reportId = button.dataset.reportId;
+    const action = button.dataset.reportAction;
+
+    if (action === 'review') {
+      updateReportStatus(reportId, 'reviewing');
+    }
+
+    if (action === 'resolve') {
+      updateReportStatus(reportId, 'resolved');
+    }
+
+    if (action === 'dismiss') {
+      updateReportStatus(reportId, 'dismissed');
+    }
+  });
+
   return true;
 }
 
@@ -158,19 +220,35 @@ async function loadModerationData() {
 
   const usersContainer = $('#moderationUsers');
   const historyContainer = $('#moderationHistory');
+  const reportsContainer = $('#moderationReports');
 
   if (usersContainer) {
     usersContainer.innerHTML =
       '<tr><td colspan="5">Cargando usuarios...</td></tr>';
   }
 
+  if (historyContainer) {
+    historyContainer.innerHTML =
+      '<tr><td colspan="5">Cargando historial...</td></tr>';
+  }
+
+  if (reportsContainer) {
+    reportsContainer.innerHTML =
+      '<tr><td colspan="7">Cargando denuncias...</td></tr>';
+  }
+
   try {
-    const [profilesSnapshot, bansSnapshot, logsSnapshot] =
-      await Promise.all([
-        getDocs(collection(dbInstance, 'publicProfiles')),
-        getDocs(collection(dbInstance, 'bans')),
-        getDocs(collection(dbInstance, 'moderationLogs'))
-      ]);
+    const [
+      profilesSnapshot,
+      bansSnapshot,
+      logsSnapshot,
+      reportsSnapshot
+    ] = await Promise.all([
+      getDocs(collection(dbInstance, 'publicProfiles')),
+      getDocs(collection(dbInstance, 'bans')),
+      getDocs(collection(dbInstance, 'moderationLogs')),
+      getDocs(collection(dbInstance, 'userReports'))
+    ]);
 
     profiles = profilesSnapshot.docs.map(item => ({
       id: item.id,
@@ -193,7 +271,19 @@ async function loadModerationData() {
         return dateB - dateA;
       });
 
+    userReports = reportsSnapshot.docs
+      .map(item => ({
+        id: item.id,
+        ...item.data()
+      }))
+      .sort((a, b) => {
+        const dateA = a.createdAt?.toMillis?.() || 0;
+        const dateB = b.createdAt?.toMillis?.() || 0;
+        return dateB - dateA;
+      });
+
     renderModerationStats();
+    renderModerationReports();
     renderModerationUsers();
     renderModerationHistory();
 
@@ -213,6 +303,11 @@ async function loadModerationData() {
         '<tr><td colspan="5">Error al cargar el historial.</td></tr>';
     }
 
+    if (reportsContainer) {
+      reportsContainer.innerHTML =
+        '<tr><td colspan="7">Error al cargar las denuncias. Comprueba las Rules de Firestore.</td></tr>';
+    }
+
   } finally {
     loadingModeration = false;
   }
@@ -223,6 +318,9 @@ function renderModerationStats() {
   if (!container) return;
 
   const activeBans = bans.filter(isBanActive).length;
+  const pendingReports = userReports.filter(
+    report => report.status === 'pending'
+  ).length;
 
   container.innerHTML = `
     <div class="moderation-stat">
@@ -233,6 +331,11 @@ function renderModerationStats() {
     <div class="moderation-stat">
       <strong>${activeBans}</strong>
       <span>Baneos activos</span>
+    </div>
+
+    <div class="moderation-stat">
+      <strong>${pendingReports}</strong>
+      <span>Denuncias pendientes</span>
     </div>
 
     <div class="moderation-stat">
@@ -255,6 +358,185 @@ function isBanActive(ban) {
   }
 
   return false;
+}
+
+function renderModerationReports() {
+  const container = $('#moderationReports');
+  if (!container) return;
+
+  if (!userReports.length) {
+    container.innerHTML =
+      '<tr><td colspan="7">Todavía no hay denuncias.</td></tr>';
+    return;
+  }
+
+  container.innerHTML = userReports.map(report => {
+    const date = report.createdAt?.toDate?.();
+
+    const reporter = escapeHTML(
+      getProfileName(report.reporterUid)
+    );
+
+    const target = escapeHTML(
+      getProfileName(report.targetUid)
+    );
+
+    const reason = escapeHTML(report.reason || 'Sin motivo');
+    const description = escapeHTML(
+      report.description || 'Sin descripción'
+    );
+
+    const status = escapeHTML(
+      getReportStatusLabel(report.status)
+    );
+
+    const dateText = date
+      ? escapeHTML(date.toLocaleString('es-ES'))
+      : 'Sin fecha';
+
+    let actions = '';
+
+    if (report.status === 'pending') {
+      actions = `
+        <button
+          type="button"
+          data-report-action="review"
+          data-report-id="${escapeHTML(report.id)}">
+          Revisar
+        </button>
+      `;
+    } else if (report.status === 'reviewing') {
+      actions = `
+        <button
+          type="button"
+          data-report-action="resolve"
+          data-report-id="${escapeHTML(report.id)}">
+          Resolver
+        </button>
+
+        <button
+          type="button"
+          data-report-action="dismiss"
+          data-report-id="${escapeHTML(report.id)}">
+          Descartar
+        </button>
+      `;
+    } else {
+      actions = `
+        <span>Sin acciones pendientes</span>
+      `;
+    }
+
+    return `
+      <tr>
+        <td>${reporter}</td>
+        <td>${target}</td>
+        <td>${reason}</td>
+        <td>${description}</td>
+        <td>${status}</td>
+        <td>${dateText}</td>
+        <td>${actions}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function updateReportStatus(reportId, newStatus) {
+  if (!isModerator()) {
+    alert('No tienes permisos para revisar denuncias.');
+    return;
+  }
+
+  const allowedStatuses = [
+    'reviewing',
+    'resolved',
+    'dismissed'
+  ];
+
+  if (!reportId || !allowedStatuses.includes(newStatus)) {
+    alert('La acción solicitada no es válida.');
+    return;
+  }
+
+  const report = userReports.find(item => item.id === reportId);
+
+  if (!report) {
+    alert('No se ha encontrado la denuncia.');
+    return;
+  }
+
+  if (
+    newStatus === 'reviewing' &&
+    report.status !== 'pending'
+  ) {
+    alert('Esta denuncia ya no está pendiente.');
+    return;
+  }
+
+  if (
+    ['resolved', 'dismissed'].includes(newStatus) &&
+    report.status !== 'reviewing'
+  ) {
+    alert('Primero debes poner la denuncia en revisión.');
+    return;
+  }
+
+  let resolution = report.resolution || '';
+
+  if (newStatus === 'resolved' || newStatus === 'dismissed') {
+    const promptText = newStatus === 'resolved'
+      ? 'Explica brevemente cómo se ha resuelto la denuncia:'
+      : 'Explica por qué se ha descartado la denuncia:';
+
+    resolution = prompt(promptText);
+
+    if (!resolution || !resolution.trim()) {
+      alert('Debes introducir una explicación.');
+      return;
+    }
+  }
+
+  const statusLabels = {
+    reviewing: 'En revisión',
+    resolved: 'Resuelta',
+    dismissed: 'Descartada'
+  };
+
+  if (!confirm(
+    `¿Confirmas cambiar el estado de la denuncia a "${statusLabels[newStatus]}"?`
+  )) {
+    return;
+  }
+
+  try {
+    const reportRef = doc(dbInstance, 'userReports', reportId);
+
+    const updateData = {
+      status: newStatus,
+      reviewedBy: getUserId(activeUser),
+      reviewedAt: serverTimestamp()
+    };
+
+    if (newStatus === 'resolved' || newStatus === 'dismissed') {
+      updateData.resolution = resolution.trim();
+    }
+
+    await updateDoc(reportRef, updateData);
+
+    alert('La denuncia se ha actualizado correctamente.');
+
+    await loadModerationData();
+
+  } catch (error) {
+    console.error(
+      'Moderation: error actualizando la denuncia:',
+      error
+    );
+
+    alert(
+      `No se pudo actualizar la denuncia.\n${error.message || 'Comprueba las Rules de Firestore.'}`
+    );
+  }
 }
 
 function renderModerationUsers() {
