@@ -1,4 +1,3 @@
-
 import {
   auth,
   db,
@@ -204,16 +203,13 @@ async function reportUser(userId) {
   if (!confirmed) return;
 
   try {
-    await addDoc(collection(db, 'reports'), {
-      reporterUid: currentUser.id,
-      reportedUid: userId,
+    await addDoc(collection(db, 'userReports'), {
+      reporterUid: currentUser.uid,
+      targetUid: userId,
       reason,
       description: cleanDescription,
       status: 'pending',
-      createdAt: serverTimestamp(),
-      reviewedBy: null,
-      reviewedAt: null,
-      resolution: null
+      createdAt: serverTimestamp()
     });
 
     alert('Tu reporte se ha enviado correctamente. El equipo de moderación lo revisará.');
@@ -265,6 +261,78 @@ function createReportButton(userId) {
 }
 
 installReportButtonStyles();
+
+// --------------------------------------------------
+// MOSTRAR / OCULTAR CONTRASEÑAS
+// --------------------------------------------------
+
+function installPasswordToggles() {
+  const fields = [
+    { id: 'loginPass', label: 'contraseña de inicio de sesión' },
+    { id: 'regPass', label: 'contraseña de registro' }
+  ];
+
+  if (!$('#cd-password-toggle-styles')) {
+    const style = document.createElement('style');
+    style.id = 'cd-password-toggle-styles';
+
+    style.textContent = `
+      .cd-password-toggle {
+        margin-top: 6px;
+        padding: 6px 10px;
+        border: 1px solid #888;
+        border-radius: 7px;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        font-size: 13px;
+      }
+
+      .cd-password-toggle:hover {
+        opacity: 0.8;
+      }
+    `;
+
+    document.head.appendChild(style);
+  }
+
+  fields.forEach(({ id, label }) => {
+    const input = document.getElementById(id);
+
+    if (!input || input.dataset.toggleInstalled === 'true') {
+      return;
+    }
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'cd-password-toggle';
+    button.textContent = 'Mostrar contraseña';
+    button.setAttribute('aria-controls', id);
+    button.setAttribute('aria-label', `Mostrar ${label}`);
+    button.setAttribute('aria-pressed', 'false');
+
+    button.addEventListener('click', () => {
+      const showing = input.type === 'text';
+
+      input.type = showing ? 'password' : 'text';
+      button.textContent = showing
+        ? 'Mostrar contraseña'
+        : 'Ocultar contraseña';
+
+      button.setAttribute('aria-pressed', String(!showing));
+      button.setAttribute(
+        'aria-label',
+        `${showing ? 'Mostrar' : 'Ocultar'} ${label}`
+      );
+    });
+
+    input.insertAdjacentElement('afterend', button);
+    input.dataset.toggleInstalled = 'true';
+  });
+}
+
+installPasswordToggles();
 
 // Delegación de eventos para todos los botones de reporte.
 document.addEventListener('click', event => {
