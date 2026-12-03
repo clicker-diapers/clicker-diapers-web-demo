@@ -11,7 +11,7 @@ import {
   serverTimestamp
 } from './firebase.js';
 
-const ADMIN_UID = 'N0AaYSauyiQRtBBxoDkzSCzIIHJ2';
+const ADMIN_UID = 'rcEbwxPBvbUr8RzkNGRrc59jyYl2';
 
 let dbInstance = db;
 let activeUser = null;
