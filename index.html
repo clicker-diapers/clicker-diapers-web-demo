@@ -110,32 +110,15 @@ button{cursor:pointer}
 .chat-send input{flex:1;border:1px solid var(--line);border-radius:20px;padding:0 13px;height:38px}
 .chat-send button{border:0;background:var(--green);color:white;border-radius:20px;padding:0 15px}
 .mobile-nav{display:none}
-@media(max-width:980px){
-.layout{grid-template-columns:220px minmax(340px,1fr)}
-.rightcol{display:none}
-.top-inner{gap:16px}
-}
+@media(max-width:980px){.layout{grid-template-columns:220px minmax(340px,1fr)}.rightcol{display:none}.top-inner{gap:16px}}
 @media(max-width:700px){
-.auth{grid-template-columns:1fr}
-.welcome{display:none}
-.auth-panel{min-height:100vh;padding:25px 20px}
-.auth-box{max-width:460px}
-.top-inner{padding:0 14px;gap:12px}
-.top-inner>.brand{font-size:0}
-.search{max-width:none}
-.nav{display:none}
-.layout{display:block;padding:0 12px;margin:15px auto}
-.leftcol{display:none}
-.feedcol{width:100%}
+.auth{grid-template-columns:1fr}.welcome{display:none}.auth-panel{min-height:100vh;padding:25px 20px}.auth-box{max-width:460px}
+.top-inner{padding:0 14px;gap:12px}.top-inner>.brand{font-size:0}.search{max-width:none}.nav{display:none}
+.layout{display:block;padding:0 12px;margin:15px auto}.leftcol{display:none}.feedcol{width:100%}
 .mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid var(--line);justify-content:space-around;padding:10px 4px;z-index:6}
-.mobile-nav button{border:0;background:white;color:var(--muted);font-size:10px}
-.mobile-nav button.active{color:var(--green);font-weight:700}
-.row{grid-template-columns:1fr}
-.auth-title{font-size:31px}
+.mobile-nav button{border:0;background:white;color:var(--muted);font-size:10px}.mobile-nav button.active{color:var(--green);font-weight:700}
+.row{grid-template-columns:1fr}.auth-title{font-size:31px}
 }
-</style>
-
-<style>
 .company-wrap{max-width:1080px;margin:28px auto;padding:0 22px}
 .company-head{display:flex;align-items:center;justify-content:space-between;margin:20px 0}
 .company-head h1{font:500 32px Georgia,serif;margin:0}
@@ -149,9 +132,6 @@ button{cursor:pointer}
 .status{display:inline-block;border-radius:20px;background:#e8f4eb;color:#41684c;padding:3px 8px;font-size:10px}
 .status.banned{background:#f9e8e5;color:#a14438}
 .admin-login{max-width:410px;margin:12vh auto;padding:26px}
-</style>
-
-<style>
 .explore-page{min-height:calc(100vh - 66px);padding:32px 22px 60px}
 .explore-wrap{max-width:1120px;margin:0 auto}
 .narrow-wrap{max-width:820px}
@@ -220,50 +200,49 @@ button{cursor:pointer}
 .day-options input{accent-color:var(--green)}
 .profile-editor>.primary{max-width:220px}
 .profile-preview-note{font-size:11px;color:var(--muted);margin-top:12px}
-@media(max-width:980px){
-.caregiver-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-.nav{gap:12px}
-.top-inner{gap:15px}
-}
+@media(max-width:980px){.caregiver-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nav{gap:12px}.top-inner{gap:15px}}
 @media(max-width:700px){
-.explore-page{padding:23px 14px 84px}
-.filters{grid-template-columns:1fr 1fr;padding:14px;gap:11px}
-.filter-buttons{grid-column:1/-1}
-.sort-field{grid-column:span 1}
-.caregiver-grid{grid-template-columns:1fr}
-.care-photo{height:175px}
-.detail-hero{grid-template-columns:1fr;padding:17px;gap:13px}
-.detail-photo{height:220px}
-.detail-title h1{font-size:31px}
-.detail-sections{grid-template-columns:1fr;padding:0 17px 18px;gap:8px}
-.editor-grid{grid-template-columns:1fr}
-.full-field{grid-column:auto}
-.profile-editor{padding:15px}
-.photo-editor{align-items:flex-start}
-.photo-editor input{width:190px}
-.top-inner>.search{display:none}
-.nav{display:none}
+.explore-page{padding:23px 14px 84px}.filters{grid-template-columns:1fr 1fr;padding:14px;gap:11px}
+.filter-buttons{grid-column:1/-1}.sort-field{grid-column:span 1}.caregiver-grid{grid-template-columns:1fr}.care-photo{height:175px}
+.detail-hero{grid-template-columns:1fr;padding:17px;gap:13px}.detail-photo{height:220px}.detail-title h1{font-size:31px}
+.detail-sections{grid-template-columns:1fr;padding:0 17px 18px;gap:8px}.editor-grid{grid-template-columns:1fr}
+.full-field{grid-column:auto}.profile-editor{padding:15px}.photo-editor{align-items:flex-start}
+.photo-editor input{width:190px}.top-inner>.search{display:none}.nav{display:none}
 .filters .filter-buttons .primary,.filters .filter-buttons .secondary{padding:0 11px}
-.results-heading{gap:8px}
-.results-heading h2{font-size:15px}
-.profile-editor>.primary{max-width:none}
+.results-heading{gap:8px}.results-heading h2{font-size:15px}.profile-editor>.primary{max-width:none}
 .mobile-nav{overflow-x:auto}
 }
+
+/* Selector de idioma */
+.language-control{display:flex;align-items:center;gap:7px;margin-left:auto}
+.language-control label{font-size:11px;font-weight:700;color:var(--muted)}
+.language-control select{height:34px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--green);font-size:12px;font-weight:700}
+.auth-language{position:absolute;top:20px;right:22px;z-index:4}
+.auth-panel{position:relative}
+@media(max-width:700px){.auth-language{top:12px;right:12px}.language-control label{display:none}.top-inner .language-control{margin-left:auto}}
 </style>
 </head>
 
 <body>
 
+<div class="language-control auth-language">
+  <label for="languageSelect" data-i18n="languageLabel">Idioma</label>
+  <select id="languageSelect" aria-label="Seleccionar idioma">
+    <option value="es">Español</option>
+    <option value="ca">Català</option>
+  </select>
+</div>
+
 <section id="authScreen" class="screen active auth">
   <aside class="welcome">
     <div class="brand"><span class="brand-icon">CD</span>Clicker Diapers</div>
     <div class="welcome-copy">
-      <span class="eyebrow">Cuidar también es conectar</span>
-      <h1>Un buen cuidado empieza con confianza.</h1>
-      <p>Conoce familias y profesionales del cuidado en una comunidad donde las buenas conexiones importan.</p>
+      <span class="eyebrow" data-i18n="welcomeEyebrow">Cuidar también es conectar</span>
+      <h1 data-i18n="welcomeTitle">Un buen cuidado empieza con confianza.</h1>
+      <p data-i18n="welcomeText">Conoce familias y profesionales del cuidado en una comunidad donde las buenas conexiones importan.</p>
     </div>
     <div class="plant-art" aria-hidden="true"></div>
-    <small style="color:#6c8175">Una comunidad para familias y cuidadores</small>
+    <small style="color:#6c8175" data-i18n="welcomeFooter">Una comunidad para familias y cuidadores</small>
   </aside>
 
   <main class="auth-panel">
@@ -273,17 +252,17 @@ button{cursor:pointer}
       </div>
 
       <div id="loginPane">
-        <h2 class="auth-title">Qué bueno tenerte aquí</h2>
-        <p class="sub">Inicia sesión para continuar en tu comunidad.</p>
+        <h2 class="auth-title" data-i18n="loginTitle">Qué bueno tenerte aquí</h2>
+        <p class="sub" data-i18n="loginSubtitle">Inicia sesión para continuar en tu comunidad.</p>
 
         <div class="roles">
           <button class="role" data-role="caregiver" aria-pressed="true">
-            <b>Soy niñero/a</b>
-            <small>Busco oportunidades</small>
+            <b data-i18n="roleCaregiver">Soy niñero/a</b>
+            <small data-i18n="roleCaregiverLogin">Busco oportunidades</small>
           </button>
           <button class="role" data-role="family" aria-pressed="false">
-            <b>Soy padre o madre</b>
-            <small>Busco cuidado de confianza</small>
+            <b data-i18n="roleFamily">Soy padre o madre</b>
+            <small data-i18n="roleFamilyLogin">Busco cuidado de confianza</small>
           </button>
         </div>
 
@@ -291,47 +270,44 @@ button{cursor:pointer}
 
         <form id="loginForm">
           <div class="field">
-            <label for="loginEmail">Correo electrónico</label>
-            <input id="loginEmail" type="email" placeholder="Tu correo electrónico" required>
+            <label for="loginEmail" data-i18n="emailLabel">Correo electrónico</label>
+            <input id="loginEmail" type="email" placeholder="Tu correo electrónico" data-i18n-placeholder="emailPlaceholder" required>
           </div>
-
           <div class="field">
-            <label for="loginPass">Contraseña</label>
-            <input id="loginPass" type="password" placeholder="Introduce tu contraseña" required minlength="8">
+            <label for="loginPass" data-i18n="passwordLabel">Contraseña</label>
+            <input id="loginPass" type="password" placeholder="Introduce tu contraseña" data-i18n-placeholder="passwordPlaceholder" required minlength="8">
           </div>
-
           <p style="text-align:right;margin:0 0 16px">
-            <button type="button" class="link" id="forgot">¿Olvidaste tu contraseña?</button>
+            <button type="button" class="link" id="forgot" data-i18n="forgotPassword">¿Olvidaste tu contraseña?</button>
           </p>
-
-          <button class="primary">Iniciar sesión</button>
+          <button class="primary" data-i18n="loginButton">Iniciar sesión</button>
         </form>
 
         <p class="auth-switch">
-          ¿Aún no tienes cuenta?
-          <button class="link" data-show="register">Crear cuenta</button>
+          <span data-i18n="noAccount">¿Aún no tienes cuenta?</span>
+          <button class="link" data-show="register" data-i18n="createAccount">Crear cuenta</button>
         </p>
 
         <p class="legal">
-          Al iniciar sesión, confirmas que conoces nuestros
-          <a href="https://clicker-diapers.github.io/clicker-diapers-web-demo/terms/" target="_blank" rel="noopener noreferrer">Términos y condiciones</a>
-          y nuestra
-          <a href="https://clicker-diapers.github.io/clicker-diapers-web-demo/privacy/" target="_blank" rel="noopener noreferrer">Política de privacidad</a>.
+          <span data-i18n="loginLegalStart">Al iniciar sesión, confirmas que conoces nuestros</span>
+          <a href="https://clicker-diapers.github.io/clicker-diapers-web-demo/terms/" target="_blank" rel="noopener noreferrer" data-i18n="terms">Términos y condiciones</a>
+          <span data-i18n="andOur">y nuestra</span>
+          <a href="https://clicker-diapers.github.io/clicker-diapers-web-demo/privacy/" target="_blank" rel="noopener noreferrer" data-i18n="privacy">Política de privacidad</a>.
         </p>
       </div>
 
       <div id="registerPane" hidden>
-        <h2 class="auth-title">Únete a la comunidad</h2>
-        <p class="sub">Crea tu cuenta y conecta con nuestra comunidad.</p>
+        <h2 class="auth-title" data-i18n="registerTitle">Únete a la comunidad</h2>
+        <p class="sub" data-i18n="registerSubtitle">Crea tu cuenta y conecta con nuestra comunidad.</p>
 
         <div class="roles">
           <button class="role" data-role="caregiver" aria-pressed="true">
-            <b>Soy niñero/a</b>
-            <small>Ofrece tus servicios</small>
+            <b data-i18n="roleCaregiver">Soy niñero/a</b>
+            <small data-i18n="roleCaregiverRegister">Ofrece tus servicios</small>
           </button>
           <button class="role" data-role="family" aria-pressed="false">
-            <b>Somos una familia</b>
-            <small>Encuentra cuidado</small>
+            <b data-i18n="roleFamilyPlural">Somos una familia</b>
+            <small data-i18n="roleFamilyRegister">Encuentra cuidado</small>
           </button>
         </div>
 
@@ -340,55 +316,48 @@ button{cursor:pointer}
         <form id="registerForm">
           <div class="row">
             <div class="field">
-              <label for="fullName">Nombre completo</label>
-              <input id="fullName" placeholder="Tu nombre completo" required>
+              <label for="fullName" data-i18n="fullName">Nombre completo</label>
+              <input id="fullName" placeholder="Tu nombre completo" data-i18n-placeholder="fullNamePlaceholder" required>
             </div>
-
             <div class="field">
-              <label for="age">Edad</label>
-              <input id="age" type="number" min="18" max="100" placeholder="Tu edad" required>
+              <label for="age" data-i18n="age">Edad</label>
+              <input id="age" type="number" min="18" max="100" placeholder="Tu edad" data-i18n-placeholder="agePlaceholder" required>
             </div>
           </div>
 
           <div class="field">
-            <label for="location">Localidad</label>
-            <input id="location" placeholder="Tu ciudad o municipio" required>
+            <label for="location" data-i18n="location">Localidad</label>
+            <input id="location" placeholder="Tu ciudad o municipio" data-i18n-placeholder="locationPlaceholder" required>
           </div>
-
           <div class="field">
-            <label for="regEmail">Correo electrónico</label>
-            <input id="regEmail" type="email" placeholder="Tu correo electrónico" required>
+            <label for="regEmail" data-i18n="emailLabel">Correo electrónico</label>
+            <input id="regEmail" type="email" placeholder="Tu correo electrónico" data-i18n-placeholder="emailPlaceholder" required>
           </div>
-
           <div class="field">
-            <label for="regPass">Contraseña</label>
-            <input id="regPass" type="password" minlength="10" placeholder="Mínimo 10 caracteres" required>
+            <label for="regPass" data-i18n="passwordLabel">Contraseña</label>
+            <input id="regPass" type="password" minlength="10" placeholder="Mínimo 10 caracteres" data-i18n-placeholder="passwordMinPlaceholder" required>
           </div>
 
           <div class="legal-acceptance">
             <label for="acceptLegal">
               <input type="checkbox" id="acceptLegal" required>
               <span>
-                He leído y acepto los
-                <a href="https://clicker-diapers.github.io/clicker-diapers-web-demo/terms/" target="_blank" rel="noopener noreferrer">Términos y condiciones</a>
-                y la
-                <a href="https://clicker-diapers.github.io/clicker-diapers-web-demo/privacy/" target="_blank" rel="noopener noreferrer">Política de privacidad</a>
-                de Clicker Diapers.
+                <span data-i18n="acceptLegalStart">He leído y acepto los</span>
+                <a href="https://clicker-diapers.github.io/clicker-diapers-web-demo/terms/" target="_blank" rel="noopener noreferrer" data-i18n="terms">Términos y condiciones</a>
+                <span data-i18n="andThe">y la</span>
+                <a href="https://clicker-diapers.github.io/clicker-diapers-web-demo/privacy/" target="_blank" rel="noopener noreferrer" data-i18n="privacy">Política de privacidad</a>
+                <span data-i18n="ofClicker">de Clicker Diapers.</span>
               </span>
             </label>
           </div>
-
-          <button class="primary">Crear cuenta</button>
+          <button class="primary" data-i18n="createAccount">Crear cuenta</button>
         </form>
 
         <p class="auth-switch">
-          ¿Ya tienes cuenta?
-          <button class="link" data-show="login">Iniciar sesión</button>
+          <span data-i18n="alreadyAccount">¿Ya tienes cuenta?</span>
+          <button class="link" data-show="login" data-i18n="loginButton">Iniciar sesión</button>
         </p>
-
-        <p class="legal">
-          Tus datos se tratarán de acuerdo con nuestra Política de privacidad.
-        </p>
+        <p class="legal" data-i18n="registerLegal">Tus datos se tratarán de acuerdo con nuestra Política de privacidad.</p>
       </div>
     </div>
   </main>
@@ -397,23 +366,27 @@ button{cursor:pointer}
 <section id="appScreen" class="screen">
   <header class="topbar">
     <div class="top-inner">
-      <div class="brand">
-        <span class="brand-icon">CD</span>Clicker Diapers
-      </div>
-
+      <div class="brand"><span class="brand-icon">CD</span>Clicker Diapers</div>
       <div class="search">
-        <input id="searchInput" placeholder="Buscar personas, localidades..." aria-label="Buscar perfiles">
+        <input id="searchInput" placeholder="Buscar personas, localidades..." data-i18n-placeholder="searchPlaceholder" aria-label="Buscar perfiles">
       </div>
 
       <nav class="nav">
-        <button class="active" data-page="feed">Inicio</button>
-        <button id="searchNav" data-page="search" hidden>Buscar cuidadores</button>
-        <button data-page="people">Mi red</button>
-        <button data-page="messages">Mensajes</button>
-        <button id="editProfileNav" data-page="editProfile" hidden>Editar perfil</button>
+        <button class="active" data-page="feed" data-i18n="home">Inicio</button>
+        <button id="searchNav" data-page="search" hidden data-i18n="searchCaregivers">Buscar cuidadores</button>
+        <button data-page="people" data-i18n="myNetwork">Mi red</button>
+        <button data-page="messages" data-i18n="messages">Mensajes</button>
+        <button id="editProfileNav" data-page="editProfile" hidden data-i18n="editProfile">Editar perfil</button>
       </nav>
 
-      <button id="logout" class="avatar" title="Cerrar sesión">?</button>
+      <div class="language-control">
+        <label for="languageSelectApp" data-i18n="languageLabel">Idioma</label>
+        <select id="languageSelectApp" aria-label="Seleccionar idioma">
+          <option value="es">ES</option>
+          <option value="ca">CA</option>
+        </select>
+      </div>
+      <button id="logout" class="avatar" title="Cerrar sesión" aria-label="Cerrar sesión">?</button>
     </div>
   </header>
 
@@ -422,18 +395,18 @@ button{cursor:pointer}
       <div class="card profile-card">
         <div class="cover"></div>
         <div class="profile-avatar" id="profileAvatar">🙂</div>
-        <h3 id="profileName">Tu perfil</h3>
-        <p id="profileMeta">Completa tu información</p>
-        <div class="stat"><span>Visitas al perfil</span><b>—</b></div>
-        <div class="stat"><span>Contactos</span><b>0</b></div>
-        <button id="editOwnProfile" class="link" hidden>Editar perfil profesional</button>
+        <h3 id="profileName" data-i18n="yourProfile">Tu perfil</h3>
+        <p id="profileMeta" data-i18n="completeInformation">Completa tu información</p>
+        <div class="stat"><span data-i18n="profileVisits">Visitas al perfil</span><b>—</b></div>
+        <div class="stat"><span data-i18n="contacts">Contactos</span><b>0</b></div>
+        <button id="editOwnProfile" class="link" hidden data-i18n="editProfessionalProfile">Editar perfil profesional</button>
       </div>
 
       <div class="card side-links">
-        <b>Tu comunidad</b>
-        Perfiles sugeridos<br>
-        Consejos de seguridad<br>
-        Centro de ayuda
+        <b data-i18n="yourCommunity">Tu comunidad</b>
+        <span data-i18n="suggestedProfiles">Perfiles sugeridos</span><br>
+        <span data-i18n="safetyTips">Consejos de seguridad</span><br>
+        <span data-i18n="helpCenter">Centro de ayuda</span>
       </div>
     </aside>
 
@@ -442,42 +415,39 @@ button{cursor:pointer}
         <div class="card compose">
           <div class="compose-head">
             <div class="avatar" id="composeAvatar">?</div>
-            <button id="composeButton">Comparte una actualización con tu comunidad…</button>
+            <button id="composeButton" data-i18n="shareUpdate">Comparte una actualización con tu comunidad…</button>
           </div>
           <div class="compose-actions">
-            <span>✎ Publicación</span>
-            <span>⌖ Disponibilidad</span>
-            <span>♡ Recomendación</span>
+            <span data-i18n="post">✎ Publicación</span>
+            <span data-i18n="availability">⌖ Disponibilidad</span>
+            <span data-i18n="recommendation">♡ Recomendación</span>
           </div>
         </div>
 
         <div class="card">
           <div class="section-head">
-            <h3 id="peopleTitle">Personas que podrías conocer</h3>
-            <button id="clearSearch">Borrar búsqueda</button>
+            <h3 id="peopleTitle" data-i18n="peopleYouMayKnow">Personas que podrías conocer</h3>
+            <button id="clearSearch" data-i18n="clearSearch">Borrar búsqueda</button>
           </div>
           <div id="peopleList"></div>
         </div>
-        <p class="footer">Clicker Diapers · Comunidad de cuidado</p>
+        <p class="footer">Clicker Diapers · <span data-i18n="careCommunity">Comunidad de cuidado</span></p>
       </div>
 
       <div id="messagesPage" hidden>
         <div class="card">
           <div class="section-head">
-            <h3>Mensajes</h3>
-            <span style="font-size:11px;color:var(--muted)">Solicitudes y conversaciones</span>
+            <h3 data-i18n="messages">Mensajes</h3>
+            <span style="font-size:11px;color:var(--muted)" data-i18n="requestsAndChats">Solicitudes y conversaciones</span>
           </div>
-
           <div id="inboxList"></div>
-
           <div id="chatView" class="chat-view" hidden>
             <div id="chatHeader" class="section-head"></div>
             <div id="requestActions" style="display:none;padding:10px 16px;background:#fff6e8;font-size:11px"></div>
             <div id="chatMessages" class="chat-messages"></div>
-
             <form id="chatForm" class="chat-send">
-              <input id="chatInput" placeholder="Escribe un mensaje…" required>
-              <button>Enviar</button>
+              <input id="chatInput" placeholder="Escribe un mensaje…" data-i18n-placeholder="writeMessage" required>
+              <button data-i18n="send">Enviar</button>
             </form>
           </div>
         </div>
@@ -486,29 +456,25 @@ button{cursor:pointer}
 
     <aside class="rightcol">
       <div class="card right-card">
-        <h3>Consejos para una comunidad segura</h3>
-
+        <h3 data-i18n="safeCommunityTips">Consejos para una comunidad segura</h3>
         <div class="tip">
-          <b>Conoce a la persona</b>
-          <p>Habla antes de acordar un servicio y resuelve tus dudas.</p>
+          <b data-i18n="knowThePerson">Conoce a la persona</b>
+          <p data-i18n="knowThePersonText">Habla antes de acordar un servicio y resuelve tus dudas.</p>
         </div>
-
         <div class="tip">
-          <b>Queda en un lugar público</b>
-          <p>Para la primera reunión, elige un sitio en el que ambas partes estéis cómodas.</p>
+          <b data-i18n="meetPublic">Queda en un lugar público</b>
+          <p data-i18n="meetPublicText">Para la primera reunión, elige un sitio en el que ambas partes estéis cómodas.</p>
         </div>
-
         <div class="tip">
-          <b>Protege tus datos</b>
-          <p>No compartas información sensible en tu perfil público.</p>
+          <b data-i18n="protectData">Protege tus datos</b>
+          <p data-i18n="protectDataText">No compartas información sensible en tu perfil público.</p>
         </div>
       </div>
-
       <p class="footer">
-        Ayuda ·
-        <a href="https://clicker-diapers.github.io/clicker-diapers-web-demo/privacy/">Privacidad</a>
+        <span data-i18n="help">Ayuda</span> ·
+        <a href="https://clicker-diapers.github.io/clicker-diapers-web-demo/privacy/" data-i18n="privacyShort">Privacidad</a>
         ·
-        <a href="https://clicker-diapers.github.io/clicker-diapers-web-demo/terms/">Términos</a>
+        <a href="https://clicker-diapers.github.io/clicker-diapers-web-demo/terms/" data-i18n="termsShort">Términos</a>
       </p>
     </aside>
   </main>
@@ -516,189 +482,510 @@ button{cursor:pointer}
   <section id="searchPage" class="explore-page" hidden>
     <div class="explore-wrap">
       <div class="explore-heading">
-        <span class="eyebrow">Perfiles de cuidado</span>
-        <h1>Buscar cuidadores</h1>
-        <p>Compara perfiles y contacta con la persona adecuada para tu familia.</p>
+        <span class="eyebrow" data-i18n="careProfiles">Perfiles de cuidado</span>
+        <h1 data-i18n="searchCaregivers">Buscar cuidadores</h1>
+        <p data-i18n="searchCaregiversSubtitle">Compara perfiles y contacta con la persona adecuada para tu familia.</p>
       </div>
 
       <form id="careSearchForm" class="card filters">
         <div class="filter-field">
-          <label for="filterLocation">Localidad</label>
-          <input id="filterLocation" placeholder="Ciudad o municipio">
+          <label for="filterLocation" data-i18n="location">Localidad</label>
+          <input id="filterLocation" placeholder="Ciudad o municipio" data-i18n-placeholder="cityPlaceholder">
         </div>
-
         <div class="filter-field">
-          <label for="filterMinPrice">Precio mínimo €/hora</label>
-          <input id="filterMinPrice" type="number" min="0" max="500" step="0.5" placeholder="Sin mínimo">
+          <label for="filterMinPrice" data-i18n="minPrice">Precio mínimo €/hora</label>
+          <input id="filterMinPrice" type="number" min="0" max="500" step="0.5" placeholder="Sin mínimo" data-i18n-placeholder="noMinimum">
         </div>
-
         <div class="filter-field">
-          <label for="filterMaxPrice">Precio máximo €/hora</label>
-          <input id="filterMaxPrice" type="number" min="0" max="500" step="0.5" placeholder="Sin máximo">
+          <label for="filterMaxPrice" data-i18n="maxPrice">Precio máximo €/hora</label>
+          <input id="filterMaxPrice" type="number" min="0" max="500" step="0.5" placeholder="Sin máximo" data-i18n-placeholder="noMaximum">
         </div>
-
         <div class="filter-field">
-          <label for="filterAvailability">Disponibilidad</label>
+          <label for="filterAvailability" data-i18n="availability">Disponibilidad</label>
           <select id="filterAvailability">
-            <option value="">Cualquier día</option>
-            <option>Lunes</option>
-            <option>Martes</option>
-            <option>Miércoles</option>
-            <option>Jueves</option>
-            <option>Viernes</option>
-            <option>Sábado</option>
-            <option>Domingo</option>
+            <option value="" data-i18n="anyDay">Cualquier día</option>
+            <option value="Lunes" data-i18n="monday">Lunes</option>
+            <option value="Martes" data-i18n="tuesday">Martes</option>
+            <option value="Miércoles" data-i18n="wednesday">Miércoles</option>
+            <option value="Jueves" data-i18n="thursday">Jueves</option>
+            <option value="Viernes" data-i18n="friday">Viernes</option>
+            <option value="Sábado" data-i18n="saturday">Sábado</option>
+            <option value="Domingo" data-i18n="sunday">Domingo</option>
           </select>
         </div>
-
         <div class="filter-field">
-          <label for="filterExperience">Experiencia mínima</label>
+          <label for="filterExperience" data-i18n="minExperience">Experiencia mínima</label>
           <select id="filterExperience">
-            <option value="">Cualquiera</option>
-            <option value="1">1+ año</option>
-            <option value="3">3+ años</option>
-            <option value="5">5+ años</option>
-            <option value="10">10+ años</option>
+            <option value="" data-i18n="any">Cualquiera</option>
+            <option value="1" data-i18n="onePlus">1+ año</option>
+            <option value="3" data-i18n="threePlus">3+ años</option>
+            <option value="5" data-i18n="fivePlus">5+ años</option>
+            <option value="10" data-i18n="tenPlus">10+ años</option>
           </select>
         </div>
-
         <div class="filter-field">
-          <label for="filterLanguage">Idioma</label>
-          <input id="filterLanguage" placeholder="Ej. español, inglés">
+          <label for="filterLanguage" data-i18n="language">Idioma</label>
+          <input id="filterLanguage" placeholder="Ej. español, inglés" data-i18n-placeholder="languageExample">
         </div>
-
         <div class="filter-field sort-field">
-          <label for="filterSort">Ordenar por</label>
+          <label for="filterSort" data-i18n="sortBy">Ordenar por</label>
           <select id="filterSort">
-            <option value="recommended">Recomendados</option>
-            <option value="price_asc">Precio: menor primero</option>
-            <option value="price_desc">Precio: mayor primero</option>
-            <option value="rating_desc">Mejor valoración</option>
+            <option value="recommended" data-i18n="recommended">Recomendados</option>
+            <option value="price_asc" data-i18n="priceLowFirst">Precio: menor primero</option>
+            <option value="price_desc" data-i18n="priceHighFirst">Precio: mayor primero</option>
+            <option value="rating_desc" data-i18n="bestRated">Mejor valoración</option>
           </select>
         </div>
-
         <div class="filter-buttons">
-          <button type="submit" class="primary">Buscar</button>
-          <button type="reset" id="resetFilters" class="secondary">Limpiar filtros</button>
+          <button type="submit" class="primary" data-i18n="search">Buscar</button>
+          <button type="reset" id="resetFilters" class="secondary" data-i18n="clearFilters">Limpiar filtros</button>
         </div>
       </form>
 
       <div class="results-heading">
-        <h2 id="caregiverCount">Cuidadores disponibles</h2>
+        <h2 id="caregiverCount" data-i18n="availableCaregivers">Cuidadores disponibles</h2>
         <span id="searchSummary"></span>
       </div>
-
       <div id="caregiverResults" class="caregiver-grid"></div>
     </div>
   </section>
 
   <section id="caregiverProfilePage" class="explore-page" hidden>
     <div class="explore-wrap">
-      <button id="backToSearch" class="back-link">← Volver a buscar</button>
+      <button id="backToSearch" class="back-link" data-i18n="backToSearch">← Volver a buscar</button>
       <div id="caregiverProfile"></div>
     </div>
   </section>
 
   <section id="editProfilePage" class="explore-page" hidden>
     <div class="explore-wrap narrow-wrap">
-      <button id="backFromEditor" class="back-link">← Volver</button>
-
+      <button id="backFromEditor" class="back-link" data-i18n="back">← Volver</button>
       <div class="explore-heading">
-        <span class="eyebrow">Tu información pública</span>
-        <h1>Editar perfil profesional</h1>
-        <p>Estos datos se mostrarán a las familias. No incluyas información privada.</p>
+        <span class="eyebrow" data-i18n="publicInformation">Tu información pública</span>
+        <h1 data-i18n="editProfessionalProfile">Editar perfil profesional</h1>
+        <p data-i18n="profilePublicNote">Estos datos se mostrarán a las familias. No incluyas información privada.</p>
       </div>
 
       <form id="caregiverProfileForm" class="card profile-editor">
         <div id="profileSaveNotice" class="notice"></div>
-
         <div class="photo-editor">
           <div id="photoPreview" class="photo-preview">CD</div>
           <div>
-            <label for="profilePhoto" class="field-label">Fotografía de perfil</label>
+            <label for="profilePhoto" class="field-label" data-i18n="profilePhoto">Fotografía de perfil</label>
             <input id="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp">
-            <small>JPG, PNG o WebP · máximo 1 MB. Opcional.</small>
-            <button id="removePhoto" type="button" class="link" hidden>Quitar foto</button>
+            <small data-i18n="photoHelp">JPG, PNG o WebP · máximo 1 MB. Opcional.</small>
+            <button id="removePhoto" type="button" class="link" hidden data-i18n="removePhoto">Quitar foto</button>
           </div>
         </div>
 
         <div class="filter-field full-field">
-          <label for="profileBio">Presentación breve</label>
-          <textarea id="profileBio" rows="4" maxlength="700" placeholder="Cuéntales a las familias sobre ti y cómo cuidas…"></textarea>
+          <label for="profileBio" data-i18n="shortBio">Presentación breve</label>
+          <textarea id="profileBio" rows="4" maxlength="700" placeholder="Cuéntales a las familias sobre ti y cómo cuidas…" data-i18n-placeholder="bioPlaceholder"></textarea>
         </div>
 
         <div class="editor-grid">
           <div class="filter-field">
-            <label for="profilePrice">Precio por hora (€)</label>
+            <label for="profilePrice" data-i18n="hourlyPrice">Precio por hora (€)</label>
             <input id="profilePrice" type="number" min="0" max="500" step="0.5" placeholder="Ej. 12">
           </div>
-
           <div class="filter-field">
-            <label for="profileExperience">Años de experiencia</label>
+            <label for="profileExperience" data-i18n="yearsExperience">Años de experiencia</label>
             <input id="profileExperience" type="number" min="0" max="80" step="1" placeholder="Ej. 3">
           </div>
-
           <div class="filter-field full-field">
-            <label for="profileEducation">Formación</label>
-            <input id="profileEducation" maxlength="300" placeholder="Formación relevante (si tienes)">
+            <label for="profileEducation" data-i18n="education">Formación</label>
+            <input id="profileEducation" maxlength="300" placeholder="Formación relevante (si tienes)" data-i18n-placeholder="educationPlaceholder">
           </div>
-
           <div class="filter-field">
-            <label for="profileLanguages">Idiomas</label>
-            <input id="profileLanguages" placeholder="Español, inglés">
+            <label for="profileLanguages" data-i18n="languages">Idiomas</label>
+            <input id="profileLanguages" placeholder="Español, inglés" data-i18n-placeholder="languagesPlaceholder">
           </div>
-
           <div class="filter-field">
-            <label for="profileServices">Servicios</label>
-            <input id="profileServices" placeholder="Cuidado infantil, recogida escolar">
+            <label for="profileServices" data-i18n="services">Servicios</label>
+            <input id="profileServices" placeholder="Cuidado infantil, recogida escolar" data-i18n-placeholder="servicesPlaceholder">
           </div>
         </div>
 
         <fieldset class="availability-field">
-          <legend>Disponibilidad semanal</legend>
+          <legend data-i18n="weeklyAvailability">Disponibilidad semanal</legend>
           <div class="day-options">
-            <label><input type="checkbox" value="Lunes"> Lunes</label>
-            <label><input type="checkbox" value="Martes"> Martes</label>
-            <label><input type="checkbox" value="Miércoles"> Miércoles</label>
-            <label><input type="checkbox" value="Jueves"> Jueves</label>
-            <label><input type="checkbox" value="Viernes"> Viernes</label>
-            <label><input type="checkbox" value="Sábado"> Sábado</label>
-            <label><input type="checkbox" value="Domingo"> Domingo</label>
+            <label><input type="checkbox" value="Lunes"> <span data-i18n="monday">Lunes</span></label>
+            <label><input type="checkbox" value="Martes"> <span data-i18n="tuesday">Martes</span></label>
+            <label><input type="checkbox" value="Miércoles"> <span data-i18n="wednesday">Miércoles</span></label>
+            <label><input type="checkbox" value="Jueves"> <span data-i18n="thursday">Jueves</span></label>
+            <label><input type="checkbox" value="Viernes"> <span data-i18n="friday">Viernes</span></label>
+            <label><input type="checkbox" value="Sábado"> <span data-i18n="saturday">Sábado</span></label>
+            <label><input type="checkbox" value="Domingo"> <span data-i18n="sunday">Domingo</span></label>
           </div>
         </fieldset>
-
-        <button class="primary">Guardar perfil</button>
+        <button class="primary" data-i18n="saveProfile">Guardar perfil</button>
       </form>
     </div>
   </section>
 
   <nav class="mobile-nav">
-    <button class="active" data-page="feed">⌂<br>Inicio</button>
-    <button id="mobileSearchNav" data-page="search" hidden>⌕<br>Buscar</button>
-    <button data-page="people">♧<br>Mi red</button>
-    <button data-page="messages">✉<br>Mensajes</button>
-    <button id="mobileLogout">↪<br>Salir</button>
+    <button class="active" data-page="feed">⌂<br><span data-i18n="home">Inicio</span></button>
+    <button id="mobileSearchNav" data-page="search" hidden>⌕<br><span data-i18n="search">Buscar</span></button>
+    <button data-page="people">♧<br><span data-i18n="myNetwork">Mi red</span></button>
+    <button data-page="messages">✉<br><span data-i18n="messages">Mensajes</span></button>
+    <button id="mobileLogout">↪<br><span data-i18n="logout">Salir</span></button>
   </nav>
 </section>
 
 <dialog id="contactDialog" style="border:1px solid var(--line);border-radius:14px;padding:22px;width:min(92vw,440px);box-shadow:0 18px 60px #183a3226">
   <form id="contactForm">
-    <h2 id="contactDialogTitle" style="font:500 25px Georgia,serif;margin:0 0 6px">Escribe a este perfil</h2>
-    <p style="color:var(--muted);font-size:12px;margin:0 0 15px">La otra persona tendrá que aceptar antes de continuar la conversación.</p>
+    <h2 id="contactDialogTitle" style="font:500 25px Georgia,serif;margin:0 0 6px" data-i18n="writeToProfile">Escribe a este perfil</h2>
+    <p style="color:var(--muted);font-size:12px;margin:0 0 15px" data-i18n="requestExplanation">La otra persona tendrá que aceptar antes de continuar la conversación.</p>
     <div id="contactNotice" class="notice"></div>
     <input type="hidden" id="contactUserId">
-
     <div class="field">
-      <label for="firstMessage">Tu mensaje</label>
-      <textarea id="firstMessage" required maxlength="4000" rows="4" placeholder="Preséntate y cuéntale qué necesitas…" style="width:100%;border:1px solid #dce2dc;border-radius:9px;padding:10px;resize:vertical"></textarea>
+      <label for="firstMessage" data-i18n="yourMessage">Tu mensaje</label>
+      <textarea id="firstMessage" required maxlength="4000" rows="4" placeholder="Preséntate y cuéntale qué necesitas…" data-i18n-placeholder="messagePlaceholder" style="width:100%;border:1px solid #dce2dc;border-radius:9px;padding:10px;resize:vertical"></textarea>
     </div>
-
     <div style="display:flex;gap:10px;justify-content:flex-end">
-      <button type="button" id="cancelContact" class="admin-actions back-button">Cancelar</button>
-      <button class="primary" style="width:auto;padding:0 17px">Enviar solicitud</button>
+      <button type="button" id="cancelContact" class="admin-actions back-button" data-i18n="cancel">Cancelar</button>
+      <button class="primary" style="width:auto;padding:0 17px" data-i18n="sendRequest">Enviar solicitud</button>
     </div>
   </form>
 </dialog>
+
+<script>
+/*
+ * Sistema de idioma de Clicker Diapers.
+ * El idioma se conserva en localStorage.
+ * Los identificadores y valores internos de los formularios se mantienen.
+ */
+(function(){
+  const translations = {
+    es: {
+      languageLabel:"Idioma",
+      welcomeEyebrow:"Cuidar también es conectar",
+      welcomeTitle:"Un buen cuidado empieza con confianza.",
+      welcomeText:"Conoce familias y profesionales del cuidado en una comunidad donde las buenas conexiones importan.",
+      welcomeFooter:"Una comunidad para familias y cuidadores",
+      loginTitle:"Qué bueno tenerte aquí",
+      loginSubtitle:"Inicia sesión para continuar en tu comunidad.",
+      roleCaregiver:"Soy niñero/a",
+      roleCaregiverLogin:"Busco oportunidades",
+      roleFamily:"Soy padre o madre",
+      roleFamilyLogin:"Busco cuidado de confianza",
+      roleCaregiverRegister:"Ofrece tus servicios",
+      roleFamilyPlural:"Somos una familia",
+      roleFamilyRegister:"Encuentra cuidado",
+      emailLabel:"Correo electrónico",
+      emailPlaceholder:"Tu correo electrónico",
+      passwordLabel:"Contraseña",
+      passwordPlaceholder:"Introduce tu contraseña",
+      passwordMinPlaceholder:"Mínimo 10 caracteres",
+      forgotPassword:"¿Olvidaste tu contraseña?",
+      loginButton:"Iniciar sesión",
+      noAccount:"¿Aún no tienes cuenta?",
+      createAccount:"Crear cuenta",
+      loginLegalStart:"Al iniciar sesión, confirmas que conoces nuestros",
+      terms:"Términos y condiciones",
+      andOur:"y nuestra",
+      privacy:"Política de privacidad",
+      registerTitle:"Únete a la comunidad",
+      registerSubtitle:"Crea tu cuenta y conecta con nuestra comunidad.",
+      fullName:"Nombre completo",
+      fullNamePlaceholder:"Tu nombre completo",
+      age:"Edad",
+      agePlaceholder:"Tu edad",
+      location:"Localidad",
+      locationPlaceholder:"Tu ciudad o municipio",
+      acceptLegalStart:"He leído y acepto los",
+      andThe:"y la",
+      ofClicker:"de Clicker Diapers.",
+      alreadyAccount:"¿Ya tienes cuenta?",
+      registerLegal:"Tus datos se tratarán de acuerdo con nuestra Política de privacidad.",
+      home:"Inicio",
+      searchCaregivers:"Buscar cuidadores",
+      myNetwork:"Mi red",
+      messages:"Mensajes",
+      editProfile:"Editar perfil",
+      yourProfile:"Tu perfil",
+      completeInformation:"Completa tu información",
+      profileVisits:"Visitas al perfil",
+      contacts:"Contactos",
+      editProfessionalProfile:"Editar perfil profesional",
+      yourCommunity:"Tu comunidad",
+      suggestedProfiles:"Perfiles sugeridos",
+      safetyTips:"Consejos de seguridad",
+      helpCenter:"Centro de ayuda",
+      shareUpdate:"Comparte una actualización con tu comunidad…",
+      post:"✎ Publicación",
+      availability:"⌖ Disponibilidad",
+      recommendation:"♡ Recomendación",
+      peopleYouMayKnow:"Personas que podrías conocer",
+      clearSearch:"Borrar búsqueda",
+      careCommunity:"Comunidad de cuidado",
+      requestsAndChats:"Solicitudes y conversaciones",
+      writeMessage:"Escribe un mensaje…",
+      send:"Enviar",
+      safeCommunityTips:"Consejos para una comunidad segura",
+      knowThePerson:"Conoce a la persona",
+      knowThePersonText:"Habla antes de acordar un servicio y resuelve tus dudas.",
+      meetPublic:"Queda en un lugar público",
+      meetPublicText:"Para la primera reunión, elige un sitio en el que ambas partes estéis cómodas.",
+      protectData:"Protege tus datos",
+      protectDataText:"No compartas información sensible en tu perfil público.",
+      help:"Ayuda",
+      privacyShort:"Privacidad",
+      termsShort:"Términos",
+      careProfiles:"Perfiles de cuidado",
+      searchCaregiversSubtitle:"Compara perfiles y contacta con la persona adecuada para tu familia.",
+      cityPlaceholder:"Ciudad o municipio",
+      minPrice:"Precio mínimo €/hora",
+      maxPrice:"Precio máximo €/hora",
+      noMinimum:"Sin mínimo",
+      noMaximum:"Sin máximo",
+      anyDay:"Cualquier día",
+      monday:"Lunes",
+      tuesday:"Martes",
+      wednesday:"Miércoles",
+      thursday:"Jueves",
+      friday:"Viernes",
+      saturday:"Sábado",
+      sunday:"Domingo",
+      minExperience:"Experiencia mínima",
+      any:"Cualquiera",
+      onePlus:"1+ año",
+      threePlus:"3+ años",
+      fivePlus:"5+ años",
+      tenPlus:"10+ años",
+      language:"Idioma",
+      languageExample:"Ej. español, inglés",
+      sortBy:"Ordenar por",
+      recommended:"Recomendados",
+      priceLowFirst:"Precio: menor primero",
+      priceHighFirst:"Precio: mayor primero",
+      bestRated:"Mejor valoración",
+      search:"Buscar",
+      clearFilters:"Limpiar filtros",
+      availableCaregivers:"Cuidadores disponibles",
+      backToSearch:"← Volver a buscar",
+      back:"← Volver",
+      publicInformation:"Tu información pública",
+      profilePublicNote:"Estos datos se mostrarán a las familias. No incluyas información privada.",
+      profilePhoto:"Fotografía de perfil",
+      photoHelp:"JPG, PNG o WebP · máximo 1 MB. Opcional.",
+      removePhoto:"Quitar foto",
+      shortBio:"Presentación breve",
+      bioPlaceholder:"Cuéntales a las familias sobre ti y cómo cuidas…",
+      hourlyPrice:"Precio por hora (€)",
+      yearsExperience:"Años de experiencia",
+      education:"Formación",
+      educationPlaceholder:"Formación relevante (si tienes)",
+      languages:"Idiomas",
+      languagesPlaceholder:"Español, inglés",
+      services:"Servicios",
+      servicesPlaceholder:"Cuidado infantil, recogida escolar",
+      weeklyAvailability:"Disponibilidad semanal",
+      saveProfile:"Guardar perfil",
+      writeToProfile:"Escribe a este perfil",
+      requestExplanation:"La otra persona tendrá que aceptar antes de continuar la conversación.",
+      yourMessage:"Tu mensaje",
+      messagePlaceholder:"Preséntate y cuéntale qué necesitas…",
+      cancel:"Cancelar",
+      sendRequest:"Enviar solicitud",
+      logout:"Salir"
+    },
+    ca: {
+      languageLabel:"Idioma",
+      welcomeEyebrow:"Cuidar també és connectar",
+      welcomeTitle:"Una bona atenció comença amb confiança.",
+      welcomeText:"Coneix famílies i professionals de la cura en una comunitat on les bones connexions són importants.",
+      welcomeFooter:"Una comunitat per a famílies i cuidadors",
+      loginTitle:"Que bé tenir-te aquí",
+      loginSubtitle:"Inicia sessió per continuar a la teva comunitat.",
+      roleCaregiver:"Soc cuidador/a",
+      roleCaregiverLogin:"Busco oportunitats",
+      roleFamily:"Soc pare o mare",
+      roleFamilyLogin:"Busco una persona de confiança",
+      roleCaregiverRegister:"Ofereix els teus serveis",
+      roleFamilyPlural:"Som una família",
+      roleFamilyRegister:"Troba serveis de cura",
+      emailLabel:"Correu electrònic",
+      emailPlaceholder:"El teu correu electrònic",
+      passwordLabel:"Contrasenya",
+      passwordPlaceholder:"Introdueix la teva contrasenya",
+      passwordMinPlaceholder:"Mínim 10 caràcters",
+      forgotPassword:"Has oblidat la contrasenya?",
+      loginButton:"Inicia sessió",
+      noAccount:"Encara no tens compte?",
+      createAccount:"Crea un compte",
+      loginLegalStart:"En iniciar sessió, confirmes que coneixes els nostres",
+      terms:"Termes i condicions",
+      andOur:"i la nostra",
+      privacy:"Política de privacitat",
+      registerTitle:"Uneix-te a la comunitat",
+      registerSubtitle:"Crea el teu compte i connecta amb la nostra comunitat.",
+      fullName:"Nom complet",
+      fullNamePlaceholder:"El teu nom complet",
+      age:"Edat",
+      agePlaceholder:"La teva edat",
+      location:"Localitat",
+      locationPlaceholder:"La teva ciutat o municipi",
+      acceptLegalStart:"He llegit i accepto els",
+      andThe:"i la",
+      ofClicker:"de Clicker Diapers.",
+      alreadyAccount:"Ja tens un compte?",
+      registerLegal:"Les teves dades es tractaran d'acord amb la nostra Política de privacitat.",
+      home:"Inici",
+      searchCaregivers:"Cercar cuidadors",
+      myNetwork:"La meva xarxa",
+      messages:"Missatges",
+      editProfile:"Edita el perfil",
+      yourProfile:"El teu perfil",
+      completeInformation:"Completa la teva informació",
+      profileVisits:"Visites al perfil",
+      contacts:"Contactes",
+      editProfessionalProfile:"Edita el perfil professional",
+      yourCommunity:"La teva comunitat",
+      suggestedProfiles:"Perfils suggerits",
+      safetyTips:"Consells de seguretat",
+      helpCenter:"Centre d'ajuda",
+      shareUpdate:"Comparteix una actualització amb la teva comunitat…",
+      post:"✎ Publicació",
+      availability:"⌖ Disponibilitat",
+      recommendation:"♡ Recomanació",
+      peopleYouMayKnow:"Persones que potser coneixes",
+      clearSearch:"Esborra la cerca",
+      careCommunity:"Comunitat de cura",
+      requestsAndChats:"Sol·licituds i converses",
+      writeMessage:"Escriu un missatge…",
+      send:"Envia",
+      safeCommunityTips:"Consells per a una comunitat segura",
+      knowThePerson:"Coneix la persona",
+      knowThePersonText:"Parla abans d'acordar un servei i resol els teus dubtes.",
+      meetPublic:"Quedeu en un lloc públic",
+      meetPublicText:"Per a la primera trobada, trieu un lloc on totes dues parts us sentiu còmodes.",
+      protectData:"Protegeix les teves dades",
+      protectDataText:"No comparteixis informació sensible al teu perfil públic.",
+      help:"Ajuda",
+      privacyShort:"Privacitat",
+      termsShort:"Termes",
+      careProfiles:"Perfils de cura",
+      searchCaregiversSubtitle:"Compara perfils i contacta amb la persona adequada per a la teva família.",
+      cityPlaceholder:"Ciutat o municipi",
+      minPrice:"Preu mínim €/hora",
+      maxPrice:"Preu màxim €/hora",
+      noMinimum:"Sense mínim",
+      noMaximum:"Sense màxim",
+      anyDay:"Qualsevol dia",
+      monday:"Dilluns",
+      tuesday:"Dimarts",
+      wednesday:"Dimecres",
+      thursday:"Dijous",
+      friday:"Divendres",
+      saturday:"Dissabte",
+      sunday:"Diumenge",
+      minExperience:"Experiència mínima",
+      any:"Qualsevol",
+      onePlus:"1+ any",
+      threePlus:"3+ anys",
+      fivePlus:"5+ anys",
+      tenPlus:"10+ anys",
+      language:"Idioma",
+      languageExample:"Ex. català, castellà, anglès",
+      sortBy:"Ordena per",
+      recommended:"Recomanats",
+      priceLowFirst:"Preu: de menor a major",
+      priceHighFirst:"Preu: de major a menor",
+      bestRated:"Millor valoració",
+      search:"Cerca",
+      clearFilters:"Neteja els filtres",
+      availableCaregivers:"Cuidadors disponibles",
+      backToSearch:"← Torna a cercar",
+      back:"← Enrere",
+      publicInformation:"La teva informació pública",
+      profilePublicNote:"Aquestes dades es mostraran a les famílies. No hi incloguis informació privada.",
+      profilePhoto:"Fotografia de perfil",
+      photoHelp:"JPG, PNG o WebP · màxim 1 MB. Opcional.",
+      removePhoto:"Treu la fotografia",
+      shortBio:"Presentació breu",
+      bioPlaceholder:"Explica a les famílies qui ets i com tens cura dels infants…",
+      hourlyPrice:"Preu per hora (€)",
+      yearsExperience:"Anys d'experiència",
+      education:"Formació",
+      educationPlaceholder:"Formació rellevant (si en tens)",
+      languages:"Idiomes",
+      languagesPlaceholder:"Català, castellà, anglès",
+      services:"Serveis",
+      servicesPlaceholder:"Cura d'infants, recollida escolar",
+      weeklyAvailability:"Disponibilitat setmanal",
+      saveProfile:"Desa el perfil",
+      writeToProfile:"Escriu a aquest perfil",
+      requestExplanation:"L'altra persona haurà d'acceptar la sol·licitud abans de continuar la conversa.",
+      yourMessage:"El teu missatge",
+      messagePlaceholder:"Presenta't i explica-li què necessites…",
+      cancel:"Cancel·la",
+      sendRequest:"Envia la sol·licitud",
+      logout:"Surt"
+    }
+  };
+
+  function applyLanguage(language){
+    const lang = translations[language] ? language : "es";
+    document.documentElement.lang = lang;
+    document.documentElement.setAttribute("data-language",lang);
+    localStorage.setItem("clickerDiapersLanguage",lang);
+
+    document.querySelectorAll("[data-i18n]").forEach(element=>{
+      const key=element.getAttribute("data-i18n");
+      const translated=translations[lang][key];
+      if(translated!==undefined) element.textContent=translated;
+    });
+
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(element=>{
+      const key=element.getAttribute("data-i18n-placeholder");
+      const translated=translations[lang][key];
+      if(translated!==undefined) element.placeholder=translated;
+    });
+
+    const mainSelect=document.getElementById("languageSelect");
+    const appSelect=document.getElementById("languageSelectApp");
+    if(mainSelect) mainSelect.value=lang;
+    if(appSelect) appSelect.value=lang;
+
+    document.dispatchEvent(new CustomEvent("clicker-language-changed",{detail:{language:lang}}));
+  }
+
+  window.ClickerDiapersI18n={
+    getLanguage:()=>localStorage.getItem("clickerDiapersLanguage")||"es",
+    setLanguage:applyLanguage,
+    t:(key)=>translations[window.ClickerDiapersI18n.getLanguage()]?.[key]||translations.es[key]||key
+  };
+
+  document.addEventListener("DOMContentLoaded",()=>{
+    const initial=localStorage.getItem("clickerDiapersLanguage")||"es";
+    applyLanguage(initial);
+
+    document.getElementById("languageSelect")?.addEventListener("change",event=>{
+      applyLanguage(event.target.value);
+    });
+    document.getElementById("languageSelectApp")?.addEventListener("change",event=>{
+      applyLanguage(event.target.value);
+    });
+
+    /*
+     * Observa contenido que client.js añada dinámicamente.
+     * Las traducciones dinámicas concretas se incorporarán en client.js.
+     */
+    const observer=new MutationObserver(()=>{
+      const current=window.ClickerDiapersI18n.getLanguage();
+      document.querySelectorAll("[data-i18n]").forEach(element=>{
+        const key=element.getAttribute("data-i18n");
+        const translated=translations[current][key];
+        if(translated!==undefined && element.textContent!==translated){
+          element.textContent=translated;
+        }
+      });
+    });
+    observer.observe(document.body,{childList:true,subtree:true});
+  });
+})();
+</script>
 
 <script src="./demo-api.js" defer></script>
 <script type="module" src="./client.js"></script>
