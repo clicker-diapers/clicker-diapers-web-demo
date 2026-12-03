@@ -131,6 +131,152 @@ function normaliseUser(user, profile = {}) {
 }
 
 // --------------------------------------------------
+// SISTEMA DE REPORTES
+// --------------------------------------------------
+
+const REPORT_REASONS = {
+  harassment: 'Acoso',
+  inappropriate: 'Comportamiento inapropiado',
+  fraud: 'Fraude o engaño',
+  fake_profile: 'Perfil falso',
+  safety: 'Problema de seguridad',
+  other: 'Otro motivo'
+};
+
+async function reportUser(userId) {
+  if (!currentUser) {
+    alert('Debes iniciar sesión para reportar a un usuario.');
+    return;
+  }
+
+  if (!userId || userId === currentUser.id) {
+    alert('No puedes reportar tu propia cuenta.');
+    return;
+  }
+
+  const reportedProfile = profiles.find(
+    profile => profile.id === userId || profile.uid === userId
+  );
+
+  if (reportedProfile?.role === 'staff') {
+    alert('No puedes reportar una cuenta interna desde este formulario.');
+    return;
+  }
+
+  const reasonOptions = Object.entries(REPORT_REASONS)
+    .map(([key, label]) => `${key}: ${label}`)
+    .join('\n');
+
+  const reason = prompt(
+    `Selecciona el motivo escribiendo su código:\n\n${reasonOptions}`,
+    'other'
+  );
+
+  if (reason === null) return;
+
+  if (!Object.prototype.hasOwnProperty.call(REPORT_REASONS, reason)) {
+    alert('El motivo seleccionado no es válido.');
+    return;
+  }
+
+  const description = prompt(
+    'Explica qué ha ocurrido. Incluye los detalles necesarios para que el equipo pueda revisar el caso:'
+  );
+
+  if (description === null) return;
+
+  const cleanDescription = description.trim();
+
+  if (!cleanDescription) {
+    alert('Debes explicar el motivo del reporte.');
+    return;
+  }
+
+  if (cleanDescription.length > 2000) {
+    alert('La descripción no puede superar los 2000 caracteres.');
+    return;
+  }
+
+  const confirmed = confirm(
+    `Vas a reportar este perfil por: ${REPORT_REASONS[reason]}.\n\n¿Quieres enviar el reporte?`
+  );
+
+  if (!confirmed) return;
+
+  try {
+    await addDoc(collection(db, 'reports'), {
+      reporterUid: currentUser.id,
+      reportedUid: userId,
+      reason,
+      description: cleanDescription,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      reviewedBy: null,
+      reviewedAt: null,
+      resolution: null
+    });
+
+    alert('Tu reporte se ha enviado correctamente. El equipo de moderación lo revisará.');
+
+  } catch (error) {
+    console.error('Error enviando el reporte:', error);
+
+    alert(
+      `No se pudo enviar el reporte.\n${firebaseErrorMessage(error)}`
+    );
+  }
+}
+
+function installReportButtonStyles() {
+  if ($('#cd-report-styles')) return;
+
+  const style = document.createElement('style');
+  style.id = 'cd-report-styles';
+
+  style.textContent = `
+    .cd-report-button {
+      margin-top: 10px;
+      padding: 9px 14px;
+      border: 1px solid #d9534f;
+      border-radius: 9px;
+      background: transparent;
+      color: #d9534f;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .cd-report-button:hover {
+      background: rgba(217, 83, 79, 0.08);
+    }
+  `;
+
+  document.head.appendChild(style);
+}
+
+function createReportButton(userId) {
+  return `
+    <button
+      type="button"
+      class="cd-report-button"
+      data-report-user="${escapeHtml(userId)}">
+      Reportar usuario
+    </button>
+  `;
+}
+
+installReportButtonStyles();
+
+// Delegación de eventos para todos los botones de reporte.
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-report-user]');
+  if (!button) return;
+
+  const userId = button.dataset.reportUser;
+
+  reportUser(userId);
+});
+
+// --------------------------------------------------
 // CONTENEDORES DE PÁGINAS Y NAVEGACIÓN
 // --------------------------------------------------
 
@@ -303,7 +449,6 @@ $$('[data-show]').forEach(button => {
 async function validateBan(uid) {
   const ban = await checkUserBan(uid);
 
-  // checkUserBan devuelve el documento del baneo si está activo.
   if (!ban) return;
 
   await signOut(auth);
@@ -661,6 +806,7 @@ function renderPeople() {
         <h4>${escapeHtml(user.displayName || 'Usuario')} ${getBadgesHTML(user)}</h4>
         <p>${user.role === 'family' ? 'Familia' : 'Niñero/a'}</p>
         <div class="tags">${escapeHtml(user.location || 'Localidad no indicada')}</div>
+        ${createReportButton(user.id)}
       </div>
     </article>
   `).join('');
@@ -839,6 +985,7 @@ async function searchCaregivers() {
             data-open-caregiver="${escapeHtml(person.id)}">
             Ver perfil
           </button>
+          ${createReportButton(person.id)}
         </div>
       </article>
     `).join('');
@@ -884,19 +1031,26 @@ function openCaregiver(id) {
             : escapeHtml((person.displayName || 'U').slice(0, 1).toUpperCase())}
         </div>
         <div class="detail-title">
-          <span class="eyebrow">Perfil de cuidador/a</span>
-          <h1>${escapeHtml(person.displayName || 'Cuidador/a')} ${getBadgesHTML(person)}</h1>
+          <span class="eyebrow">Perfil de ${person.role === 'family' ? 'familia' : 'cuidador/a'}</span>
+          <h1>${escapeHtml(person.displayName || 'Usuario')} ${getBadgesHTML(person)}</h1>
           <p>${escapeHtml(person.location || 'Localidad no indicada')}</p>
-          <div class="detail-rate">
-            ${person.price !== ''
-              ? `${escapeHtml(person.price)} €/h`
-              : 'Precio no indicado'}
-          </div>
-          <p>${escapeHtml(person.bio || 'Sin descripción todavía.')}</p>
-          <p>Experiencia: ${escapeHtml(person.experience || 'No indicada')}</p>
-          <p>Formación: ${escapeHtml(person.education || 'No indicada')}</p>
-          <p>Idiomas: ${escapeHtml(person.languages || 'No indicados')}</p>
-          <button class="primary" id="startContact">Contactar</button>
+          ${
+            person.role === 'caregiver'
+              ? `
+                <div class="detail-rate">
+                  ${person.price !== ''
+                    ? `${escapeHtml(person.price)} €/h`
+                    : 'Precio no indicado'}
+                </div>
+                <p>${escapeHtml(person.bio || 'Sin descripción todavía.')}</p>
+                <p>Experiencia: ${escapeHtml(person.experience || 'No indicada')}</p>
+                <p>Formación: ${escapeHtml(person.education || 'No indicada')}</p>
+                <p>Idiomas: ${escapeHtml(person.languages || 'No indicados')}</p>
+                <button class="primary" id="startContact">Contactar</button>
+              `
+              : ''
+          }
+          ${createReportButton(person.id)}
         </div>
       </div>
     </article>
@@ -1458,8 +1612,6 @@ async function saveCompanyProfile(uid) {
   }
 
   try {
-    // Solo se modifica el perfil público.
-    // Las reglas actuales no permiten actualizar users desde el cliente.
     await updateDoc(
       doc(db, 'publicProfiles', uid),
       {
