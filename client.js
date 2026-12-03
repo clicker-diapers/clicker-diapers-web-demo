@@ -34,6 +34,186 @@ import {
 } from './moderation.js';
 
 // --------------------------------------------------
+// IDIOMAS: CASTELLANO / CATALÀ
+// --------------------------------------------------
+
+const CD_TRANSLATIONS = {
+  es: {},
+  ca: {
+    "Este correo ya está registrado.": "Aquest correu ja està registrat.",
+    "El correo electrónico no es válido.": "L'adreça electrònica no és vàlida.",
+    "La contraseña es demasiado débil.": "La contrasenya és massa feble.",
+    "Correo o contraseña incorrectos.": "Correu o contrasenya incorrectes.",
+    "No existe una cuenta con ese correo.": "No existeix cap compte amb aquest correu.",
+    "La contraseña es incorrecta.": "La contrasenya és incorrecta.",
+    "Demasiados intentos. Espera un poco.": "Massa intents. Espera una estona.",
+    "Firebase ha bloqueado esta operación. Revisa las reglas de seguridad.": "Firebase ha bloquejat aquesta operació. Revisa les regles de seguretat.",
+    "Usuario": "Usuari",
+    "Acoso": "Assetjament",
+    "Comportamiento inapropiado": "Comportament inadequat",
+    "Fraude o engaño": "Frau o engany",
+    "Perfil falso": "Perfil fals",
+    "Problema de seguridad": "Problema de seguretat",
+    "Otro motivo": "Un altre motiu",
+    "Debes iniciar sesión para reportar a un usuario.": "Has d'iniciar la sessió per denunciar un usuari.",
+    "No puedes reportar tu propia cuenta.": "No pots denunciar el teu propi compte.",
+    "No puedes reportar una cuenta interna desde este formulario.": "No pots denunciar un compte intern des d'aquest formulari.",
+    "El motivo seleccionado no es válido.": "El motiu seleccionat no és vàlid.",
+    "Debes explicar el motivo del reporte.": "Has d'explicar el motiu de la denúncia.",
+    "La descripción no puede superar los 2000 caracteres.": "La descripció no pot superar els 2.000 caràcters.",
+    "Tu reporte se ha enviado correctamente. El equipo de moderación lo revisará.": "La teva denúncia s'ha enviat correctament. L'equip de moderació la revisarà.",
+    "Reportar usuario": "Denunciar usuari",
+    "Mostrar contraseña": "Mostra la contrasenya",
+    "Ocultar contraseña": "Amaga la contrasenya",
+    "Verificación parcial": "Verificació parcial",
+    "Verificación completa": "Verificació completa",
+    "Administrador": "Administrador",
+    "Moderador": "Moderador",
+    "Soporte": "Suport",
+    "Familia": "Família",
+    "Equipo Clicker Diapers": "Equip Clicker Diapers",
+    "Niñero/a": "Cangur",
+    "Completa todos los campos.": "Completa tots els camps.",
+    "Para esta prueba solo se permiten cuentas ficticias de adultos.": "Per a aquesta prova només es permeten comptes ficticis d'adults.",
+    "Preparando registro": "Preparant el registre",
+    "Crear cuenta": "Crear compte",
+    "Actualizar nombre": "Actualitzar el nom",
+    "Guardar cuenta privada": "Desar el compte privat",
+    "Crear perfil público": "Crear el perfil públic",
+    "¡Cuenta creada! Comprueba tu correo para verificarlo.": "Compte creat! Comprova el teu correu per verificar-lo.",
+    "No encontramos el perfil de esta cuenta.": "No hem trobat el perfil d'aquest compte.",
+    "Escribe tu correo electrónico primero.": "Escriu primer la teva adreça electrònica.",
+    "Si la cuenta existe, recibirás un correo para restablecer la contraseña.": "Si el compte existeix, rebràs un correu per restablir la contrasenya.",
+    "Tu perfil": "El teu perfil",
+    "Resultados de búsqueda": "Resultats de la cerca",
+    "Personas que podrías conocer": "Persones que potser coneixes",
+    "Todavía no hay perfiles disponibles.": "Encara no hi ha perfils disponibles.",
+    "Localidad no indicada": "Localitat no indicada",
+    "Buscando perfiles…": "S'estan cercant perfils…",
+    "cuidador disponible": "cuidador disponible",
+    "cuidadores disponibles": "cuidadors disponibles",
+    "resultados": "resultats",
+    "No se encontraron cuidadores": "No s'han trobat cuidadors",
+    "Prueba a cambiar los filtros.": "Prova de canviar els filtres.",
+    "Cuidador/a": "Cangur",
+    "Sin descripción todavía.": "Encara no hi ha cap descripció.",
+    "años de experiencia": "anys d'experiència",
+    "Precio no indicado": "Preu no indicat",
+    "Ver perfil": "Veure el perfil",
+    "Perfil de familia": "Perfil de família",
+    "Perfil de cuidador/a": "Perfil de cuidador/a",
+    "Experiencia:": "Experiència:",
+    "No indicada": "No indicada",
+    "Formación:": "Formació:",
+    "Idiomas:": "Idiomes:",
+    "No indicados": "No indicats",
+    "Contactar": "Contactar",
+    "Vista previa de la foto": "Previsualització de la foto",
+    "Perfil actualizado correctamente.": "Perfil actualitzat correctament.",
+    "Escribe tu primer mensaje:": "Escriu el teu primer missatge:",
+    "Escribe un mensaje.": "Escriu un missatge.",
+    "Todavía no tienes conversaciones.": "Encara no tens converses.",
+    "Conversación": "Conversa",
+    "Panel de empresa": "Panell d'empresa",
+    "Gestión de perfiles y permisos de Clicker Diapers.": "Gestió de perfils i permisos de Clicker Diapers.",
+    "Empresa": "Empresa",
+    "Sin verificar": "Sense verificar",
+    "Verificado": "Verificat",
+    "Sin cargo": "Sense càrrec",
+    "Guardar": "Desar",
+    "Estado de verificación no válido.": "L'estat de verificació no és vàlid.",
+    "Cargo de empresa no válido.": "El càrrec de l'empresa no és vàlid.",
+    "Perfil actualizado.": "Perfil actualitzat.",
+    "Panel de administración": "Panell d'administració",
+    "Herramientas internas de Clicker Diapers.": "Eines internes de Clicker Diapers.",
+    "Moderación": "Moderació",
+    "Las publicaciones estarán disponibles en una siguiente versión.": "Les publicacions estaran disponibles en una versió futura.",
+    "Tu cuenta está suspendida. Motivo:": "El teu compte està suspès. Motiu:",
+    "El bloqueo es permanente.": "El bloqueig és permanent.",
+    "La cuenta tiene un bloqueo temporal.": "El compte té un bloqueig temporal."
+  }
+};
+
+function cdLanguage() {
+  return window.ClickerDiapersI18n?.getLanguage?.() === 'ca' ? 'ca' : 'es';
+}
+
+function cdT(value) {
+  const language = cdLanguage();
+  return CD_TRANSLATIONS[language]?.[String(value)] ?? value;
+}
+
+function cdTranslateDynamicDOM(root = document) {
+  if (cdLanguage() !== 'ca' || !root) return;
+
+  const walker = document.createTreeWalker(
+    root,
+    NodeFilter.SHOW_TEXT,
+    {
+      acceptNode(node) {
+        if (!node.nodeValue?.trim()) return NodeFilter.FILTER_REJECT;
+        if (node.parentElement?.closest('script,style,textarea,input,[contenteditable="true"]')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    }
+  );
+
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+
+  nodes.forEach(node => {
+    const original = node.nodeValue;
+    const trimmed = original.trim();
+    const translated = cdT(trimmed);
+    if (translated !== trimmed) {
+      node.nodeValue = original.replace(trimmed, translated);
+    }
+  });
+
+  root.querySelectorAll?.('[title],[aria-label],[placeholder]').forEach(element => {
+    ['title', 'aria-label', 'placeholder'].forEach(attribute => {
+      const value = element.getAttribute(attribute);
+      if (value) element.setAttribute(attribute, cdT(value));
+    });
+  });
+}
+
+let cdTranslationObserver = null;
+
+function initClientTranslations() {
+  cdTranslateDynamicDOM(document);
+
+  if (cdTranslationObserver) cdTranslationObserver.disconnect();
+
+  cdTranslationObserver = new MutationObserver(records => {
+    records.forEach(record => {
+      record.addedNodes.forEach(node => {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          cdTranslateDynamicDOM(node);
+        } else if (node.nodeType === Node.TEXT_NODE) {
+          const value = node.nodeValue?.trim();
+          if (value) {
+            const translated = cdT(value);
+            if (translated !== value) node.nodeValue = node.nodeValue.replace(value, translated);
+          }
+        }
+      });
+    });
+  });
+
+  cdTranslationObserver.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+}
+
+document.addEventListener('clicker-language-changed', initClientTranslations);
+document.addEventListener('DOMContentLoaded', initClientTranslations);
+if (document.readyState !== 'loading') initClientTranslations();
+
+// --------------------------------------------------
 // CONFIGURACIÓN
 // --------------------------------------------------
 
@@ -57,7 +237,7 @@ const $$ = selector => Array.from(document.querySelectorAll(selector));
 
 function alertBox(element, message, ok = false) {
   if (!element) return;
-  element.textContent = message;
+  element.textContent = cdT(message);
   element.className = 'notice show' + (ok ? ' ok' : '');
 }
 
@@ -83,9 +263,7 @@ function firebaseErrorMessage(error) {
     'permission-denied': 'Firebase ha bloqueado esta operación. Revisa las reglas de seguridad.'
   };
 
-  return messages[error?.code] ||
-    error?.message ||
-    'No se pudo completar la operación.';
+  return cdT(messages[error?.code] || error?.message || 'No se pudo completar la operación.');
 }
 
 function showScreen(id) {
@@ -307,7 +485,7 @@ function installPasswordToggles() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'cd-password-toggle';
-    button.textContent = 'Mostrar contraseña';
+    button.textContent = cdT('Mostrar contraseña');
     button.setAttribute('aria-controls', id);
     button.setAttribute('aria-label', `Mostrar ${label}`);
     button.setAttribute('aria-pressed', 'false');
@@ -317,8 +495,8 @@ function installPasswordToggles() {
 
       input.type = showing ? 'password' : 'text';
       button.textContent = showing
-        ? 'Mostrar contraseña'
-        : 'Ocultar contraseña';
+        ? cdT('Mostrar contraseña')
+        : cdT('Ocultar contraseña');
 
       button.setAttribute('aria-pressed', String(!showing));
       button.setAttribute(
@@ -394,7 +572,7 @@ function createNavigationButton(id, label, callback) {
   button = document.createElement('button');
   button.type = 'button';
   button.id = id;
-  button.textContent = label;
+  button.textContent = cdT(label);
   button.addEventListener('click', callback);
 
   nav.appendChild(button);
